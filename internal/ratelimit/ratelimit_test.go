@@ -8,6 +8,7 @@ import (
 	"github.com/Prgebish/mcp-telegram/internal/config"
 	"github.com/gotd/td/bin"
 	tg "github.com/gotd/td/telegram"
+	api "github.com/gotd/td/tg"
 )
 
 func TestLimiter_Wait(t *testing.T) {
@@ -81,5 +82,22 @@ func TestLimiter_MiddlewareCancelled(t *testing.T) {
 	err := wrapped.Invoke(ctx, nil, nil)
 	if err == nil {
 		t.Error("expected error when rate limited and context cancelled")
+	}
+}
+
+func TestLimiter_FilePartsAreNotLimited(t *testing.T) {
+	l := New(config.RateConfig{RequestsPerSecond: 0.001, Burst: 1})
+	wrapped := l.Middleware().Handle(tg.InvokeFunc(func(context.Context, bin.Encoder, bin.Decoder) error { return nil }))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+
+	for range 5 {
+		if err := wrapped.Invoke(ctx, &api.UploadGetFileRequest{}, nil); err != nil {
+			t.Fatalf("file part: %v", err)
+		}
+	}
+	_ = wrapped.Invoke(ctx, &api.UsersGetUsersRequest{}, nil) // Uses the burst.
+	if err := wrapped.Invoke(ctx, &api.UsersGetUsersRequest{}, nil); err == nil {
+		t.Error("other requests must still be limited")
 	}
 }

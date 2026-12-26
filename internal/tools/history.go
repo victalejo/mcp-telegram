@@ -223,11 +223,7 @@ func formatMedia(ctx context.Context, deps *Deps, dl *downloader.Downloader, msg
 			label = "[" + joinNonEmpty(" ", "sticker", emoji) + "]"
 			break
 		}
-		if isAnimation(doc) {
-			label = "[gif]"
-			break
-		}
-		label = fmt.Sprintf("[%s]", mediaType)
+		label = "[" + describeDocument(doc) + "]"
 	case *tg.MessageMediaGeo:
 		label = "[location]"
 	case *tg.MessageMediaContact:

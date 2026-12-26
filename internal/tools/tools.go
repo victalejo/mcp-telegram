@@ -56,6 +56,7 @@ func Register(server *mcp.Server, deps *Deps) {
 	registerMembers(server, deps)
 	registerTranscribe(server, deps)
 	registerMessage(server, deps)
+	registerReadFile(server, deps)
 	registerSummarize(server, deps)
 	registerTranslate(server, deps)
 	registerCompose(server, deps)

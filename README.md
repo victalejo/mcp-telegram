@@ -35,6 +35,7 @@ Este repositorio es un fork de [Prgebish/mcp-telegram](https://github.com/Prgebi
 | `tg_dialogs` | Lista los chats incluidos en la lista blanca | — |
 | `tg_history` | Lee el historial de un chat o de un tema de foro, con paginación, filtro por fechas y descarga de archivos | `read` |
 | `tg_message` | Lee un mensaje completo, incluidos los mensajes enriquecidos largos que el historial recorta, y muestra su foto | `read` |
+| `tg_read_file` | Lee el PDF, audio o video de un mensaje: texto y páginas escaneadas, transcripción y fotogramas | `read`; para transcribir archivos que no son notas de voz, también `send` y `delete` en Mensajes guardados |
 | `tg_search` | Busca mensajes en un chat, con filtro opcional por remitente o tema | `read` |
 | `tg_search_global` | Busca mensajes en todos los chats con permiso de lectura | `read` |
 | `tg_topics` | Lista los temas de un grupo con foro | `read` |
@@ -89,6 +90,8 @@ Sin Telegram Premium, Telegram limita el uso de varias de estas funciones. Si un
 - En chats privados y grupos básicos, `tg_delete` borra solo tu copia, salvo que indiques `for_everyone`. En canales y supergrupos siempre se borra para todos.
 - En tus Mensajes guardados, las reacciones requieren Telegram Premium.
 - `tg_pin` no notifica a los miembros, salvo que indiques `notify`.
+- `tg_read_file` necesita `ffmpeg` y `poppler` en el servidor; el `Dockerfile` ya los incluye. Lee hasta 20 páginas o 10 minutos por llamada e indica cómo seguir.
+- Telegram solo transcribe notas de voz. Para los demás audios y videos, `tg_read_file` envía el sonido a Mensajes guardados en notas de voz temporales de unos 2 minutos, las transcribe y las borra. Transcribir 10 minutos tarda cerca de un minuto.
 - `tg_transcribe` puede requerir Telegram Premium: sin él, Telegram permite pocas transcripciones gratuitas o ninguna.
 - `tg_feed` requiere Telegram Premium. No incluye la sección «Para ti» de Telegram: recomienda canales que no sigues y que, por tanto, no están en tu lista blanca.
 
@@ -316,7 +319,7 @@ Si un mismo chat coincide con varias reglas (por ejemplo, por `@username` y por 
 
 ### Límite de solicitudes
 
-La sección `limits.rate` configura un límite global para todas las llamadas a Telegram:
+La sección `limits.rate` configura un límite global para todas las llamadas a Telegram, salvo la transferencia de archivos:
 
 - `requests_per_second`: ritmo sostenido (por defecto, 2.0)
 - `burst`: tamaño máximo de una ráfaga (por defecto, 3)
@@ -347,6 +350,7 @@ Con esta sección, `tg_history` y `tg_message` descargan los archivos en `direct
 - **Permisos del archivo de sesión**: siempre `0600` (solo el propietario puede leerlo y escribirlo).
 - **Sin secretos en los registros**: los hashes de la API, los tokens de sesión y las claves de autenticación nunca se escriben en los logs.
 - **Sin access hashes en las respuestas**: las herramientas nunca muestran los identificadores internos de acceso de Telegram.
+- **Archivos ajenos**: `ffmpeg` y `poppler` se ejecutan sin las variables de entorno del servidor, y `ffmpeg` solo acepta formatos que no pueden hacer referencia a otros archivos.
 - **Límite de solicitudes**: evita el abuso accidental de la API.
 - **Zona horaria local**: las fechas se interpretan en la zona horaria del sistema, no en UTC.
 

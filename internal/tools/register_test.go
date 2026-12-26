@@ -40,7 +40,7 @@ func TestRegister(t *testing.T) {
 	}
 	want := []string{
 		"tg_communities", "tg_compose", "tg_delete", "tg_dialogs", "tg_draft", "tg_edit", "tg_feed", "tg_forward",
-		"tg_history", "tg_mark_read", "tg_me", "tg_members", "tg_message", "tg_pin", "tg_react", "tg_scheduled",
+		"tg_history", "tg_mark_read", "tg_me", "tg_members", "tg_message", "tg_pin", "tg_react", "tg_read_file", "tg_scheduled",
 		"tg_search", "tg_search_global", "tg_send", "tg_summarize", "tg_topics", "tg_transcribe", "tg_translate",
 		"tg_vote",
 	}

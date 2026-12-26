@@ -32,7 +32,7 @@ func (f *fakeTelegram) Invoke(_ context.Context, input bin.Encoder, output bin.D
 	if response == nil {
 		return fmt.Errorf("unexpected request %T", input)
 	}
-	if err, ok := response.(failure); ok {
+	if err, ok := response.(error); ok {
 		return err
 	}
 	buf.Reset()
