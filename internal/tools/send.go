@@ -30,7 +30,7 @@ const (
 type sendInput struct {
 	Chat       string   `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	Text       string   `json:"text,omitempty" jsonschema:"Message text to send, or the caption when sending files"`
-	Format     string   `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, or html"`
+	Format     string   `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; may require Telegram Premium)"`
 	File       string   `json:"file,omitempty" jsonschema:"Absolute path to a file to send"`
 	Files      []string `json:"files,omitempty" jsonschema:"Absolute paths of 2 to 10 files to send together as an album. Photos and videos can be mixed; documents and audio cannot be mixed with other types"`
 	ReplyTo    string   `json:"reply_to,omitempty" jsonschema:"Message ID to reply to"`
@@ -71,6 +71,9 @@ func handleSend(ctx context.Context, deps *Deps, input sendInput) *mcp.CallToolR
 	}
 	if len(files) > maxAlbumSize {
 		return toolError(fmt.Sprintf("too many files: %d (max %d)", len(files), maxAlbumSize))
+	}
+	if input.Format == "rich" && len(files) > 0 {
+		return toolError("captions cannot use the rich format: use markdown or html, or send the text separately")
 	}
 	for _, file := range files {
 		if err := checkUploadPath(deps, file); err != nil {
@@ -133,6 +136,7 @@ func sendText(ctx context.Context, deps *Deps, out outgoing) (tg.UpdatesClass, e
 		Peer:         out.chat.peer.InputPeer(),
 		Message:      out.content.Text,
 		Entities:     out.content.Entities,
+		RichMessage:  out.content.Rich,
 		RandomID:     rand.Int64(),
 		ReplyTo:      out.replyTo,
 		ScheduleDate: out.scheduleDate,

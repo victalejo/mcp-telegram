@@ -51,7 +51,7 @@ func plainMessageText(msg *tg.Message) string {
 	}
 	text := richMessageText(rich)
 	if rich.Part {
-		text = joinNonEmpty("\n", text, "[truncated]")
+		text = joinNonEmpty("\n", text, "[truncated, use tg_message to read the rest]")
 	}
 	return text
 }

@@ -30,7 +30,7 @@ func TestMessageText_Rich(t *testing.T) {
 		want string
 	}{
 		{"paragraph", newRichMessage(false, &tg.PageBlockParagraph{Text: plain("hello")}), "hello"},
-		{"truncated", newRichMessage(true, &tg.PageBlockParagraph{Text: plain("hello")}), "hello\n[truncated]"},
+		{"truncated", newRichMessage(true, &tg.PageBlockParagraph{Text: plain("hello")}), "hello\n[truncated, use tg_message to read the rest]"},
 		{"heading", newRichMessage(false, &tg.PageBlockHeading2{Text: plain("Title")}), "## Title"},
 		{
 			"nested inline styles",

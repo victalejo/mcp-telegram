@@ -36,6 +36,15 @@ var messageActions = map[string]struct {
 	"transcribe": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
 		return handleTranscribe(ctx, deps, transcribeInput{Chat: chat, MessageID: 5})
 	}},
+	"message": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
+		return handleMessage(ctx, deps, messageInput{Chat: chat, MessageID: 5})
+	}},
+	"summarize": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
+		return handleSummarize(ctx, deps, summarizeInput{Chat: chat, MessageID: 5})
+	}},
+	"translate": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
+		return handleTranslate(ctx, deps, translateInput{Chat: chat, MessageIDs: "5", Language: "es"})
+	}},
 }
 
 func TestMessageActions_RequireOwnPermission(t *testing.T) {

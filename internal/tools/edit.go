@@ -13,7 +13,7 @@ type editInput struct {
 	Chat      string `json:"chat" jsonschema:"Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	MessageID int    `json:"message_id" jsonschema:"ID of the message to edit"`
 	Text      string `json:"text" jsonschema:"New message text, or new caption if the message has media"`
-	Format    string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, or html"`
+	Format    string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; may require Telegram Premium)"`
 }
 
 func registerEdit(server *mcp.Server, deps *Deps) {
@@ -47,10 +47,11 @@ func handleEdit(ctx context.Context, deps *Deps, input editInput) *mcp.CallToolR
 	}
 
 	_, err = deps.API.MessagesEditMessage(ctx, &tg.MessagesEditMessageRequest{
-		Peer:     chat.peer.InputPeer(),
-		ID:       input.MessageID,
-		Message:  content.Text,
-		Entities: content.Entities,
+		Peer:        chat.peer.InputPeer(),
+		ID:          input.MessageID,
+		Message:     content.Text,
+		Entities:    content.Entities,
+		RichMessage: content.Rich,
 	})
 	if err != nil {
 		return apiError("edit message", err)

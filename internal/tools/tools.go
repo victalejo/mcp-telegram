@@ -55,6 +55,12 @@ func Register(server *mcp.Server, deps *Deps) {
 	registerSearchGlobal(server, deps)
 	registerMembers(server, deps)
 	registerTranscribe(server, deps)
+	registerMessage(server, deps)
+	registerSummarize(server, deps)
+	registerTranslate(server, deps)
+	registerCompose(server, deps)
+	registerCommunities(server, deps)
+	registerFeed(server, deps)
 }
 
 func ptrBool(v bool) *bool {

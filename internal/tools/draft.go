@@ -12,7 +12,7 @@ import (
 type draftInput struct {
 	Chat   string `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	Text   string `json:"text" jsonschema:"required,Draft message text"`
-	Format string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, or html"`
+	Format string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; may require Telegram Premium)"`
 }
 
 func registerDraft(server *mcp.Server, deps *Deps) {
@@ -45,9 +45,10 @@ func handleDraft(ctx context.Context, deps *Deps, input draftInput) *mcp.CallToo
 	}
 
 	_, err = deps.API.MessagesSaveDraft(ctx, &tg.MessagesSaveDraftRequest{
-		Peer:     peer.InputPeer(),
-		Message:  content.Text,
-		Entities: content.Entities,
+		Peer:        peer.InputPeer(),
+		Message:     content.Text,
+		Entities:    content.Entities,
+		RichMessage: content.Rich,
 	})
 	if err != nil {
 		return toolError(fmt.Sprintf("failed to save draft: %v", err))

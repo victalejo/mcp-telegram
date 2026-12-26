@@ -3,11 +3,14 @@ package tools
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/gotd/td/telegram/message/entity"
 	"github.com/gotd/td/telegram/message/html"
 	"github.com/gotd/td/telegram/message/markdown"
+	"github.com/gotd/td/telegram/message/rich"
 	"github.com/gotd/td/tg"
 )
 
@@ -15,6 +18,7 @@ import (
 type messageContent struct {
 	Text     string
 	Entities []tg.MessageEntityClass
+	Rich     tg.InputRichMessageClass // set instead of Text for the rich format
 }
 
 // parseContent converts text in the given format to message content. An empty
@@ -38,8 +42,14 @@ func parseContent(ctx context.Context, deps *Deps, format, text string) (message
 		if err := html.HTML(strings.NewReader(text), &builder, opts); err != nil {
 			return messageContent{}, fmt.Errorf("invalid html: %w", err)
 		}
+	case "rich":
+		message, err := parseRich(ctx, deps, text)
+		if err != nil {
+			return messageContent{}, fmt.Errorf("invalid rich markdown: %w", err)
+		}
+		return messageContent{Rich: message}, nil
 	default:
-		return messageContent{}, fmt.Errorf("unknown format %q: use plain, markdown, or html", format)
+		return messageContent{}, fmt.Errorf("unknown format %q: use plain, markdown, html, or rich", format)
 	}
 
 	content := messageContent{}
@@ -48,6 +58,38 @@ func parseContent(ctx context.Context, deps *Deps, format, text string) (message
 		return messageContent{}, fmt.Errorf("text is empty after applying the %s format", format)
 	}
 	return content, nil
+}
+
+var richMention = regexp.MustCompile(`tg://user\?id=(\d+)`)
+
+// parseRich converts Markdown to the blocks of a rich message.
+func parseRich(ctx context.Context, deps *Deps, text string) (*tg.InputRichMessage, error) {
+	blocks, err := rich.ParseMarkdown(strings.NewReader(text))
+	if err != nil {
+		return nil, err
+	}
+	if len(blocks) == 0 {
+		return nil, fmt.Errorf("the message is empty")
+	}
+	message := rich.New(blocks...).Input()
+
+	// Blocks only carry the IDs of mentioned users, so the users themselves have
+	// to be listed separately.
+	resolve := mentionResolver(ctx, deps)
+	seen := map[int64]bool{}
+	for _, match := range richMention.FindAllStringSubmatch(text, -1) {
+		id, err := strconv.ParseInt(match[1], 10, 64)
+		if err != nil || seen[id] {
+			continue
+		}
+		seen[id] = true
+		user, err := resolve(id)
+		if err != nil {
+			return nil, err
+		}
+		message.Users = append(message.Users, user)
+	}
+	return message, nil
 }
 
 // mentionResolver supplies the access hash that user accounts need to mention
