@@ -287,53 +287,55 @@ func peerIDPrefix(p tg.InputPeerClass) string {
 	}
 }
 
-func downloadPhoto(ctx context.Context, deps *Deps, dl *downloader.Downloader, media *tg.MessageMediaPhoto, chatPrefix string, msgID int) (string, error) {
+// photoLocation returns the location of the largest version of a photo whose
+// sides do not exceed maxSide. Zero means no limit.
+func photoLocation(media *tg.MessageMediaPhoto, maxSide int) (*tg.InputPhotoFileLocation, error) {
+	if media.Photo == nil {
+		return nil, fmt.Errorf("empty photo")
+	}
 	photo, ok := media.Photo.AsNotEmpty()
 	if !ok {
-		return "", fmt.Errorf("empty photo")
+		return nil, fmt.Errorf("empty photo")
 	}
 
-	// Pick the largest size.
-	var bestSize tg.PhotoSizeClass
+	var bestType string
 	var bestPixels int
-	for _, size := range photo.Sizes {
-		switch s := size.(type) {
+	for _, class := range photo.Sizes {
+		var sizeType string
+		var w, h int
+		switch s := class.(type) {
 		case *tg.PhotoSize:
-			px := s.W * s.H
-			if px > bestPixels {
-				bestPixels = px
-				bestSize = size
-			}
+			sizeType, w, h = s.Type, s.W, s.H
 		case *tg.PhotoSizeProgressive:
-			px := s.W * s.H
-			if px > bestPixels {
-				bestPixels = px
-				bestSize = size
-			}
+			sizeType, w, h = s.Type, s.W, s.H
+		}
+		if maxSide > 0 && max(w, h) > maxSide {
+			continue
+		}
+		if w*h > bestPixels {
+			bestType, bestPixels = sizeType, w*h
 		}
 	}
-	if bestSize == nil {
-		return "", fmt.Errorf("no suitable photo size")
+	if bestPixels == 0 {
+		return nil, fmt.Errorf("no suitable photo size")
 	}
 
-	// Determine size type string.
-	var sizeType string
-	switch s := bestSize.(type) {
-	case *tg.PhotoSize:
-		sizeType = s.Type
-	case *tg.PhotoSizeProgressive:
-		sizeType = s.Type
+	return &tg.InputPhotoFileLocation{
+		ID:            photo.ID,
+		AccessHash:    photo.AccessHash,
+		FileReference: photo.FileReference,
+		ThumbSize:     bestType,
+	}, nil
+}
+
+func downloadPhoto(ctx context.Context, deps *Deps, dl *downloader.Downloader, media *tg.MessageMediaPhoto, chatPrefix string, msgID int) (string, error) {
+	loc, err := photoLocation(media, 0)
+	if err != nil {
+		return "", err
 	}
 
 	filename := fmt.Sprintf("%s_%d.jpg", chatPrefix, msgID)
 	path := filepath.Join(deps.Media.Directory, filename)
-
-	loc := &tg.InputPhotoFileLocation{
-		ID:            photo.ID,
-		AccessHash:    photo.AccessHash,
-		FileReference: photo.FileReference,
-		ThumbSize:     sizeType,
-	}
 
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {

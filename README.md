@@ -19,6 +19,7 @@ Este repositorio es un fork de [Prgebish/mcp-telegram](https://github.com/Prgebi
 - [Comparación con chaindead/telegram-mcp](#comparación-con-chaindeadtelegram-mcp)
 - [Inicio rápido](#inicio-rápido)
 - [Configuración del cliente](#configuración-del-cliente)
+- [Servidor remoto](#servidor-remoto)
 - [Referencia de configuración](#referencia-de-configuración)
 - [Seguridad](#seguridad)
 
@@ -33,7 +34,7 @@ Este repositorio es un fork de [Prgebish/mcp-telegram](https://github.com/Prgebi
 | `tg_me` | Muestra los datos de la cuenta conectada | — |
 | `tg_dialogs` | Lista los chats incluidos en la lista blanca | — |
 | `tg_history` | Lee el historial de un chat o de un tema de foro, con paginación, filtro por fechas y descarga de archivos | `read` |
-| `tg_message` | Lee un mensaje completo, incluidos los mensajes enriquecidos largos que el historial recorta | `read` |
+| `tg_message` | Lee un mensaje completo, incluidos los mensajes enriquecidos largos que el historial recorta, y muestra su foto | `read` |
 | `tg_search` | Busca mensajes en un chat, con filtro opcional por remitente o tema | `read` |
 | `tg_search_global` | Busca mensajes en todos los chats con permiso de lectura | `read` |
 | `tg_topics` | Lista los temas de un grupo con foro | `read` |
@@ -262,6 +263,24 @@ claude mcp add telegram -- /ruta/a/mcp-telegram serve --config /ruta/a/config.ya
 
 ---
 
+## Servidor remoto
+
+Con `--http`, el servidor atiende MCP por HTTP en `/mcp` en lugar de usar stdio:
+
+```bash
+MCP_API_KEY=... mcp-telegram serve --config config.yaml --http :8080
+```
+
+- Cada solicitud debe incluir la clave de `MCP_API_KEY` (32 caracteres como mínimo) en la cabecera `X-Api-Key`. `/healthz` no la requiere.
+- El servidor no implementa OAuth. Para usarlo como conector de Claude, ponlo detrás de un proxy con HTTPS que gestione el inicio de sesión, agregue la clave y reenvíe las cabeceras `Mcp-*`. No lo expongas directamente a internet.
+- Si la sesión de Telegram termina, el proceso finaliza con error para que Docker o systemd lo reinicien.
+- Usa una sesión distinta en cada equipo y un solo proceso por sesión: Telegram invalida las sesiones que se usan desde dos conexiones a la vez.
+- `tg_send` solo puede leer archivos del servidor, no los del equipo desde el que usas Claude.
+
+El `Dockerfile` empaqueta un binario ya compilado. Monta la configuración en `/config/config.yaml` y guarda la sesión en un volumen en `/data`.
+
+---
+
 ## Referencia de configuración
 
 ### Control de acceso (ACL)
@@ -277,6 +296,7 @@ Formas de identificar un chat:
 | `user:ID` | `user:123456789` | ID numérico de un usuario |
 | `chat:ID` | `chat:987654321` | ID numérico de un grupo básico |
 | `channel:ID` | `channel:2225853048` | ID numérico de un canal o supergrupo |
+| `*` | `"*"` | Todos los chats de la cuenta. En YAML debe ir entre comillas |
 
 Permisos:
 

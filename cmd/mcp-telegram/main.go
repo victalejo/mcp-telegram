@@ -52,7 +52,11 @@ func main() {
 func printUsage() {
 	fmt.Fprintln(os.Stderr, `Usage:
   mcp-telegram auth  --config config.yaml   Authenticate with Telegram
-  mcp-telegram serve --config config.yaml   Start MCP server (default)`)
+  mcp-telegram serve --config config.yaml   Start MCP server (default)
+
+Options for serve:
+  --http :8080   Serve MCP over HTTP on /mcp instead of stdio. Callers must send
+                 the key in the MCP_API_KEY variable as the X-Api-Key header.`)
 }
 
 // --- auth command ---
@@ -212,6 +216,19 @@ func runServe() {
 		Media:    cfg.Media,
 	}
 	tools.Register(server, deps)
+
+	if addr := findFlag("--http", os.Args[2:]); addr != "" {
+		handler, err := newHTTPHandler(server, os.Getenv(apiKeyEnv))
+		if err == nil {
+			err = serveHTTP(ctx, logger, addr, handler, client.Done())
+		}
+		if err != nil {
+			logger.Error("MCP server error", "error", err, "telegram", client.Err())
+			client.Stop()
+			os.Exit(1)
+		}
+		return
+	}
 
 	logger.Info("MCP server starting on stdio")
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil {

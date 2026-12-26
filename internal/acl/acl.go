@@ -83,6 +83,9 @@ func normalizePhone(phone string) string {
 
 func compileMatcher(match string) (func(PeerIdentity) bool, error) {
 	switch {
+	case match == config.MatchAll:
+		return func(PeerIdentity) bool { return true }, nil
+
 	case strings.HasPrefix(match, "@"):
 		username := strings.ToLower(match[1:])
 		return func(p PeerIdentity) bool {

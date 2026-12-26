@@ -216,3 +216,19 @@ func mustNewChecker(t *testing.T, chats []config.ChatRule) *Checker {
 	}
 	return c
 }
+
+func TestChecker_MatchAll(t *testing.T) {
+	checker := mustNewChecker(t, []config.ChatRule{
+		{Match: "*", Permissions: []config.Permission{config.PermRead}},
+		{Match: "user:1", Permissions: []config.Permission{config.PermSend}},
+	})
+
+	for _, peer := range []PeerIdentity{{Kind: KindUser, ID: 1}, {Kind: KindChat, ID: 2}, {Kind: KindChannel, ID: 3, Username: "news"}} {
+		if !checker.Allowed(peer, config.PermRead) {
+			t.Errorf("%+v: read should be allowed in every chat", peer)
+		}
+		if got, want := checker.Allowed(peer, config.PermSend), peer.ID == 1; got != want {
+			t.Errorf("%+v: send allowed = %v, want %v", peer, got, want)
+		}
+	}
+}

@@ -31,6 +31,9 @@ type ChatRule struct {
 	Permissions []Permission `yaml:"permissions"`
 }
 
+// MatchAll is the match value of a rule that applies to every chat.
+const MatchAll = "*"
+
 type Permission string
 
 const (
@@ -194,7 +197,7 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("acl.chats[%d].match is required", i)
 		}
 		if !isValidMatch(rule.Match) {
-			return fmt.Errorf("acl.chats[%d].match %q: must start with @, +, or be user:/chat:/channel: prefixed", i, rule.Match)
+			return fmt.Errorf("acl.chats[%d].match %q: must be *, start with @ or +, or be user:/chat:/channel: prefixed", i, rule.Match)
 		}
 		if len(rule.Permissions) == 0 {
 			return fmt.Errorf("acl.chats[%d].permissions must not be empty", i)
@@ -246,6 +249,9 @@ func expandTilde(path string) string {
 }
 
 func isValidMatch(m string) bool {
+	if m == MatchAll {
+		return true
+	}
 	if strings.HasPrefix(m, "@") || strings.HasPrefix(m, "+") {
 		return len(m) > 1
 	}

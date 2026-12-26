@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 
 	"github.com/Prgebish/mcp-telegram/internal/config"
 	"github.com/gotd/td/telegram/downloader"
@@ -18,7 +20,7 @@ type messageInput struct {
 func registerMessage(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_message",
-		Description: "Read one message of a whitelisted chat in full, including long rich messages that tg_history shows as truncated.",
+		Description: "Read one message of a whitelisted chat in full, including long rich messages that tg_history shows as truncated. If the message has a photo, the image is returned too.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: ptrBool(false),
@@ -37,7 +39,32 @@ func handleMessage(ctx context.Context, deps *Deps, input messageInput) *mcp.Cal
 	if err != nil {
 		return apiError("read message", err)
 	}
-	return textResult(renderMessage(ctx, deps, downloader.NewDownloader(), elems[0].Msg, elems[0].Entities))
+	dl := downloader.NewDownloader()
+	result := textResult(renderMessage(ctx, deps, dl, elems[0].Msg, elems[0].Entities))
+	if msg, ok := elems[0].Msg.(*tg.Message); ok {
+		if media, ok := msg.Media.(*tg.MessageMediaPhoto); ok {
+			result.Content = append(result.Content, photoContent(ctx, deps, dl, media))
+		}
+	}
+	return result
+}
+
+// maxInlinePhotoSide limits the photos returned to the model: clients reject
+// large results, and more pixels than this are scaled down anyway.
+const maxInlinePhotoSide = 1280
+
+// photoContent returns the photo itself, or a note explaining why it is
+// missing: the text of the message is still useful without it.
+func photoContent(ctx context.Context, deps *Deps, dl *downloader.Downloader, media *tg.MessageMediaPhoto) mcp.Content {
+	var data bytes.Buffer
+	location, err := photoLocation(media, maxInlinePhotoSide)
+	if err == nil {
+		_, err = dl.Download(deps.API, location).Stream(ctx, &data)
+	}
+	if err != nil {
+		return &mcp.TextContent{Text: fmt.Sprintf("[the photo could not be loaded: %v]", err)}
+	}
+	return &mcp.ImageContent{Data: data.Bytes(), MIMEType: "image/jpeg"}
 }
 
 // fetchFullMessages is fetchMessages for callers that need the whole text:

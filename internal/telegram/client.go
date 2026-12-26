@@ -141,6 +141,18 @@ func (c *Client) Peers() *peers.Manager {
 	return c.peers
 }
 
+// Done is closed when the client stops, whether requested or not.
+func (c *Client) Done() <-chan struct{} {
+	return c.done
+}
+
+// Err returns the reason the client stopped by itself, if it did.
+func (c *Client) Err() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.err
+}
+
 func (c *Client) Stop() {
 	if c.cancel != nil {
 		c.cancel()
