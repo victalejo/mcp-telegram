@@ -30,7 +30,7 @@ const (
 type sendInput struct {
 	Chat       string   `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	Text       string   `json:"text,omitempty" jsonschema:"Message text to send, or the caption when sending files"`
-	Format     string   `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; may require Telegram Premium)"`
+	Format     string   `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; requires Telegram Premium)"`
 	File       string   `json:"file,omitempty" jsonschema:"Absolute path to a file to send"`
 	Files      []string `json:"files,omitempty" jsonschema:"Absolute paths of 2 to 10 files to send together as an album. Photos and videos can be mixed; documents and audio cannot be mixed with other types"`
 	ReplyTo    string   `json:"reply_to,omitempty" jsonschema:"Message ID to reply to"`

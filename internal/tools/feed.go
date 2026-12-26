@@ -26,7 +26,7 @@ type feedInput struct {
 func registerFeed(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_feed",
-		Description: "Read the latest posts of the channels you follow as one feed, newest first. Only channels with 'read' permission are shown.",
+		Description: "Read the latest posts of the channels you follow as one feed, newest first. Only channels with 'read' permission are shown. Requires Telegram Premium.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: ptrBool(false),
@@ -69,7 +69,7 @@ func handleFeed(ctx context.Context, deps *Deps, input feedInput) *mcp.CallToolR
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("%s (%s) %s", name, ref,
-				renderMessage(ctx, quiet, dl, msg, displayPeer(msg.GetPeerID()), entities)))
+				renderMessage(ctx, quiet, dl, msg, entities)))
 			lastShown = feedPosition(msg)
 		}
 

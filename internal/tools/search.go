@@ -113,7 +113,7 @@ func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallT
 			continue
 		}
 
-		lines = append(lines, renderMessage(ctx, deps, dl, msg, chatPeer.InputPeer(), entities))
+		lines = append(lines, renderMessage(ctx, deps, dl, msg, entities))
 		lastID = msg.GetID()
 	}
 

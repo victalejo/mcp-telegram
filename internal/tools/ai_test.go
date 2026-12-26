@@ -145,4 +145,7 @@ func TestRichFormat(t *testing.T) {
 		t.Errorf("mentioned users = %+v", message.Users)
 	}
 	wantError(t, handleSend(ctx, deps, sendInput{Chat: channelChat.ref, Text: text, Format: "rich", File: "/tmp/a.jpg"}), "captions cannot use the rich format")
+
+	deps, _ = newFakeDeps(t, func(bin.Encoder) bin.Encoder { return failure("RICH_MESSAGE_UNSUPPORTED") }, config.PermSend)
+	wantError(t, handleSend(ctx, deps, sendInput{Chat: channelChat.ref, Text: text, Format: "rich"}), "Telegram Premium is required")
 }

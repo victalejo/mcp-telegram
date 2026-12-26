@@ -49,7 +49,7 @@ func handleScheduled(ctx context.Context, deps *Deps, input scheduledInput) *mcp
 	var lines []string
 	for _, class := range result.GetMessages() {
 		if msg, ok := class.AsNotEmpty(); ok {
-			lines = append(lines, renderMessage(ctx, quiet, dl, msg, chat.peer.InputPeer(), entities))
+			lines = append(lines, renderMessage(ctx, quiet, dl, msg, entities))
 		}
 	}
 	if len(lines) == 0 {

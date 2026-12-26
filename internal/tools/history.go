@@ -143,7 +143,7 @@ func registerHistory(server *mcp.Server, deps *Deps) {
 				continue
 			}
 
-			lines = append(lines, renderMessage(ctx, &effectiveDeps, dl, msg, elem.Peer, elem.Entities))
+			lines = append(lines, renderMessage(ctx, &effectiveDeps, dl, msg, elem.Entities))
 			lastID = msg.GetID()
 			count++
 		}
@@ -221,6 +221,10 @@ func formatMedia(ctx context.Context, deps *Deps, dl *downloader.Downloader, msg
 		}
 		if emoji, ok := stickerEmoji(doc); ok {
 			label = "[" + joinNonEmpty(" ", "sticker", emoji) + "]"
+			break
+		}
+		if isAnimation(doc) {
+			label = "[gif]"
 			break
 		}
 		label = fmt.Sprintf("[%s]", mediaType)
@@ -407,6 +411,16 @@ func expandTilde(path string) string {
 	return path
 }
 
+// ownName returns the name of the connected account.
+func ownName(entities peer.Entities) string {
+	for id, user := range entities.Users() {
+		if user.Self {
+			return userName(id, entities)
+		}
+	}
+	return "me"
+}
+
 // resolveFromName extracts sender name from message using entities from
 // the same API response. If FromID is nil (common in private chats for
 // the other party's messages), falls back to the dialog peer.
@@ -418,6 +432,10 @@ func resolveFromName(msg *tg.Message, dialogPeer tg.InputPeerClass, entities pee
 		// Fall back to the dialog peer.
 		switch p := dialogPeer.(type) {
 		case *tg.InputPeerUser:
+			// Your own messages can lack a FromID too.
+			if msg.Out {
+				return ownName(entities)
+			}
 			fromID = &tg.PeerUser{UserID: p.UserID}
 		case *tg.InputPeerChannel:
 			fromID = &tg.PeerChannel{ChannelID: p.ChannelID}

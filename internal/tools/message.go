@@ -37,7 +37,7 @@ func handleMessage(ctx context.Context, deps *Deps, input messageInput) *mcp.Cal
 	if err != nil {
 		return apiError("read message", err)
 	}
-	return textResult(renderMessage(ctx, deps, downloader.NewDownloader(), elems[0].Msg, chat.peer.InputPeer(), elems[0].Entities))
+	return textResult(renderMessage(ctx, deps, downloader.NewDownloader(), elems[0].Msg, elems[0].Entities))
 }
 
 // fetchFullMessages is fetchMessages for callers that need the whole text:

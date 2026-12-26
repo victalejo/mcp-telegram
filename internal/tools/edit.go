@@ -13,7 +13,7 @@ type editInput struct {
 	Chat      string `json:"chat" jsonschema:"Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	MessageID int    `json:"message_id" jsonschema:"ID of the message to edit"`
 	Text      string `json:"text" jsonschema:"New message text, or new caption if the message has media"`
-	Format    string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; may require Telegram Premium)"`
+	Format    string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; requires Telegram Premium)"`
 }
 
 func registerEdit(server *mcp.Server, deps *Deps) {

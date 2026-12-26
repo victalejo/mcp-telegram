@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/gotd/td/telegram/downloader"
@@ -159,5 +160,45 @@ func TestFormatService(t *testing.T) {
 				t.Errorf("formatService() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRenderMessage_Sender(t *testing.T) {
+	entities := newEntities([]tg.UserClass{
+		&tg.User{ID: 1, Self: true, FirstName: "Me"},
+		&tg.User{ID: 100, FirstName: "Ana"},
+	}, nil)
+	withSender := &tg.Message{Out: true, PeerID: userChat.peer}
+	withSender.SetFromID(&tg.PeerUser{UserID: 1})
+
+	tests := []struct {
+		name     string
+		msg      tg.NotEmptyMessage
+		entities peer.Entities
+		want     string
+	}{
+		{"incoming", &tg.Message{PeerID: userChat.peer}, entities, "Ana"},
+		{"outgoing", &tg.Message{Out: true, PeerID: userChat.peer}, entities, "Me"},
+		{"outgoing with sender", withSender, entities, "Me"},
+		{"outgoing, own account not included", &tg.Message{Out: true, PeerID: userChat.peer}, peer.Entities{}, "me"},
+		{"outgoing service message", &tg.MessageService{Out: true, PeerID: userChat.peer, Action: &tg.MessageActionPinMessage{}}, entities, "Me"},
+		{"saved messages", &tg.Message{PeerID: &tg.PeerUser{UserID: 1}}, entities, "Me"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := renderMessage(ctx, &Deps{}, nil, tt.msg, tt.entities)
+			if !strings.HasPrefix(got, "[0] "+tt.want+" (") {
+				t.Errorf("renderMessage() = %q, want sender %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFormatMedia_Animation(t *testing.T) {
+	media := &tg.MessageMediaDocument{}
+	media.SetDocument(&tg.Document{Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeVideo{}, &tg.DocumentAttributeAnimated{}}})
+	msg := &tg.Message{Media: media}
+	if got := formatMedia(ctx, &Deps{}, nil, msg, &tg.InputPeerUser{UserID: 100}); got != "[gif]" {
+		t.Errorf("formatMedia() = %q, want [gif]", got)
 	}
 }

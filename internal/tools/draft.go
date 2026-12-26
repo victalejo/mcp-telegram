@@ -12,7 +12,7 @@ import (
 type draftInput struct {
 	Chat   string `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	Text   string `json:"text" jsonschema:"required,Draft message text"`
-	Format string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; may require Telegram Premium)"`
+	Format string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, html, or rich (Markdown with headings, lists, tables and formulas; requires Telegram Premium)"`
 }
 
 func registerDraft(server *mcp.Server, deps *Deps) {

@@ -78,7 +78,7 @@ Sin Telegram Premium, Telegram limita el uso de varias de estas funciones. Si un
 | `plain` | Texto sin formato (valor por defecto) |
 | `markdown` | Negrita, cursiva, código, enlaces, citas y menciones |
 | `html` | Lo mismo, con las etiquetas HTML que admite Telegram |
-| `rich` | Mensaje enriquecido a partir de Markdown, con títulos, listas, tablas y fórmulas. No sirve para pies de foto y puede requerir Telegram Premium |
+| `rich` | Mensaje enriquecido a partir de Markdown, con títulos, listas, tablas y fórmulas. Requiere Telegram Premium y no sirve para pies de foto |
 
 ### Detalles útiles
 
@@ -86,8 +86,9 @@ Sin Telegram Premium, Telegram limita el uso de varias de estas funciones. Si un
 - Los archivos MP4 y MOV se envían como video y los GIF como animación.
 - Un álbum admite entre 2 y 10 archivos. Las fotos y los videos se pueden mezclar; los documentos y los audios, no.
 - En chats privados y grupos básicos, `tg_delete` borra solo tu copia, salvo que indiques `for_everyone`. En canales y supergrupos siempre se borra para todos.
+- En tus Mensajes guardados, las reacciones requieren Telegram Premium.
 - `tg_pin` no notifica a los miembros, salvo que indiques `notify`.
-- `tg_feed` no incluye la sección «Para ti» de Telegram: recomienda canales que no sigues y que, por tanto, no están en tu lista blanca.
+- `tg_feed` requiere Telegram Premium. No incluye la sección «Para ti» de Telegram: recomienda canales que no sigues y que, por tanto, no están en tu lista blanca.
 
 ## Qué puedes hacer
 

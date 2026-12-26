@@ -151,7 +151,7 @@ func textResult(text string) *mcp.CallToolResult {
 // lack of a Premium subscription.
 func apiError(action string, err error) *mcp.CallToolResult {
 	text := fmt.Sprintf("failed to %s: %v", action, err)
-	if strings.Contains(err.Error(), "PREMIUM") {
+	if strings.Contains(err.Error(), "PREMIUM") || strings.Contains(err.Error(), "RICH_MESSAGE_UNSUPPORTED") {
 		text += " (Telegram Premium is required, or the free quota is used up)"
 	}
 	return toolError(text)

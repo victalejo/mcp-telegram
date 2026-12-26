@@ -16,14 +16,15 @@ const messageTimeFormat = "2006-01-02 15:04"
 
 // renderMessage formats a message, including service messages, as one entry of
 // a message list: "[id] sender (time): text".
-func renderMessage(ctx context.Context, deps *Deps, dl *downloader.Downloader, msg tg.NotEmptyMessage, dialogPeer tg.InputPeerClass, entities peer.Entities) string {
+func renderMessage(ctx context.Context, deps *Deps, dl *downloader.Downloader, msg tg.NotEmptyMessage, entities peer.Entities) string {
+	dialogPeer := displayPeer(msg.GetPeerID())
 	var from, text string
 	switch m := msg.(type) {
 	case *tg.Message:
 		from = resolveFromName(m, dialogPeer, entities)
 		text = messageText(ctx, deps, dl, m, dialogPeer)
 	case *tg.MessageService:
-		from = resolveFromName(&tg.Message{FromID: m.FromID}, dialogPeer, entities)
+		from = resolveFromName(&tg.Message{FromID: m.FromID, Out: m.Out}, dialogPeer, entities)
 		text = formatService(m.Action, entities)
 	}
 
@@ -135,6 +136,15 @@ func formatStory(media *tg.MessageMediaStory) string {
 		return "[story: " + story.Caption + "]"
 	}
 	return "[story]"
+}
+
+func isAnimation(doc *tg.Document) bool {
+	for _, attr := range doc.Attributes {
+		if _, ok := attr.(*tg.DocumentAttributeAnimated); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // stickerEmoji reports whether the document is a sticker and returns the emoji

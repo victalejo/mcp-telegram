@@ -74,7 +74,7 @@ func handleSearchGlobal(ctx context.Context, deps *Deps, input searchGlobalInput
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("%s (%s) %s", name, ref,
-				renderMessage(ctx, quiet, dl, msg, displayPeer(msg.GetPeerID()), entities)))
+				renderMessage(ctx, quiet, dl, msg, entities)))
 		}
 
 		exhausted = !nextGlobalPage(req, result, found)
