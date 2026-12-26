@@ -108,6 +108,20 @@ func TestHandleMembers_Channel(t *testing.T) {
 	}
 }
 
+func TestHandleMembers_IgnoresInflatedCount(t *testing.T) {
+	deps, _ := newFakeDeps(t, func(bin.Encoder) bin.Encoder {
+		return &tg.ChannelsChannelParticipants{
+			Count:        3,
+			Participants: []tg.ChannelParticipantClass{&tg.ChannelParticipantCreator{UserID: 1}},
+			Users:        []tg.UserClass{&tg.User{ID: 1, FirstName: "Ana"}},
+		}
+	}, config.PermRead)
+	result := handleMembers(ctx, deps, membersInput{Chat: channelChat.ref, Query: "ana"})
+	if got, want := resultText(result), "- Ana (user:1) [owner]"; got != want {
+		t.Errorf("result = %q, want %q", got, want)
+	}
+}
+
 func TestHandleMembers_Group(t *testing.T) {
 	handler := func(bin.Encoder) bin.Encoder {
 		return &tg.MessagesChatFull{

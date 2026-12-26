@@ -136,7 +136,13 @@ func channelMembers(ctx context.Context, deps *Deps, channel ChannelPeer, input 
 			members = append(members, member{userID: p.UserID, role: "owner", tag: p.Rank})
 		}
 	}
-	return members, newEntities(result.Users, result.Chats), result.Count, nil
+	// The count is not reliable when searching: it can exceed the number of
+	// matches. A page that is not full is the last one.
+	total := result.Count
+	if len(result.Participants) < limit {
+		total = input.Offset + len(result.Participants)
+	}
+	return members, newEntities(result.Users, result.Chats), total, nil
 }
 
 // groupMembers returns all matching members of a basic group: Telegram has no
