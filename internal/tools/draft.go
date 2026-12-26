@@ -10,8 +10,9 @@ import (
 )
 
 type draftInput struct {
-	Chat string `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
-	Text string `json:"text" jsonschema:"required,Draft message text"`
+	Chat   string `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
+	Text   string `json:"text" jsonschema:"required,Draft message text"`
+	Format string `json:"format,omitempty" jsonschema:"How to interpret text: plain (default), markdown, or html"`
 }
 
 func registerDraft(server *mcp.Server, deps *Deps) {
@@ -38,9 +39,15 @@ func handleDraft(ctx context.Context, deps *Deps, input draftInput) *mcp.CallToo
 		return toolError(fmt.Sprintf("access denied: %s does not have 'draft' permission", input.Chat))
 	}
 
+	content, err := parseContent(ctx, deps, input.Format, input.Text)
+	if err != nil {
+		return toolError(err.Error())
+	}
+
 	_, err = deps.API.MessagesSaveDraft(ctx, &tg.MessagesSaveDraftRequest{
-		Peer:    peer.InputPeer(),
-		Message: input.Text,
+		Peer:     peer.InputPeer(),
+		Message:  content.Text,
+		Entities: content.Entities,
 	})
 	if err != nil {
 		return toolError(fmt.Sprintf("failed to save draft: %v", err))

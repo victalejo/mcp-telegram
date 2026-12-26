@@ -45,6 +45,16 @@ func Register(server *mcp.Server, deps *Deps) {
 	registerForward(server, deps)
 	registerDraft(server, deps)
 	registerMarkRead(server, deps)
+	registerEdit(server, deps)
+	registerDelete(server, deps)
+	registerReact(server, deps)
+	registerPin(server, deps)
+	registerVote(server, deps)
+	registerTopics(server, deps)
+	registerScheduled(server, deps)
+	registerSearchGlobal(server, deps)
+	registerMembers(server, deps)
+	registerTranscribe(server, deps)
 }
 
 func ptrBool(v bool) *bool {

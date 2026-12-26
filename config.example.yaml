@@ -4,6 +4,7 @@ telegram:
   session_path: ~/.config/mcp-telegram/session.json
 
 acl:
+  # Permissions: read, send, draft, mark_read, edit, delete, react, pin, vote
   chats:
     - match: "@username"
       permissions: [read, draft, mark_read]

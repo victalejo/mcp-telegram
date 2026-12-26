@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"fmt"
 	"mime"
 	"path/filepath"
 	"strings"
@@ -62,4 +63,19 @@ func documentMIME(ext string) string {
 		return byExtension
 	}
 	return "application/octet-stream"
+}
+
+// storedMedia references media that was stored with messages.uploadMedia.
+func storedMedia(media tg.MessageMediaClass) (tg.InputMediaClass, error) {
+	switch m := media.(type) {
+	case *tg.MessageMediaPhoto:
+		if photo, ok := m.Photo.(*tg.Photo); ok {
+			return &tg.InputMediaPhoto{ID: photo.AsInput()}, nil
+		}
+	case *tg.MessageMediaDocument:
+		if doc, ok := m.Document.(*tg.Document); ok {
+			return &tg.InputMediaDocument{ID: doc.AsInput()}, nil
+		}
+	}
+	return nil, fmt.Errorf("unexpected uploaded media type %T", media)
 }

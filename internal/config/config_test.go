@@ -168,7 +168,7 @@ telegram:
 acl:
   chats:
     - match: "@test"
-      permissions: [read, delete]
+      permissions: [read, admin]
 `
 	if err := os.WriteFile(path, []byte(yaml), 0600); err != nil {
 		t.Fatal(err)
@@ -176,7 +176,7 @@ acl:
 
 	_, err := Load(path)
 	if err == nil {
-		t.Error("expected error for unknown permission 'delete'")
+		t.Error("expected error for unknown permission 'admin'")
 	}
 }
 

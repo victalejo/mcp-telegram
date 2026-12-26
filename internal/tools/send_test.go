@@ -2,8 +2,11 @@ package tools
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Prgebish/mcp-telegram/internal/acl"
 	"github.com/Prgebish/mcp-telegram/internal/config"
@@ -178,4 +181,106 @@ func TestHandleSend_SuccessWithReply(t *testing.T) {
 	if !strings.Contains(text, "reply to 42") {
 		t.Errorf("result = %q, want 'reply to 42'", text)
 	}
+}
+
+func TestReplyTarget(t *testing.T) {
+	tests := []struct {
+		name    string
+		replyTo string
+		topic   int
+		want    *tg.InputReplyToMessage
+	}{
+		{"none", "", 0, nil},
+		{"reply", "42", 0, &tg.InputReplyToMessage{ReplyToMsgID: 42}},
+		{"topic", "", 7, &tg.InputReplyToMessage{ReplyToMsgID: 7}},
+		{"reply in topic", "42", 7, &tg.InputReplyToMessage{ReplyToMsgID: 42, TopMsgID: 7}},
+		{"general topic", "", 1, nil},
+		{"reply in general topic", "42", 1, &tg.InputReplyToMessage{ReplyToMsgID: 42}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := replyTarget(tt.replyTo, tt.topic)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.want == nil {
+				if got != nil {
+					t.Fatalf("replyTarget() = %+v, want nil", got)
+				}
+				return
+			}
+			reply := got.(*tg.InputReplyToMessage)
+			if reply.ReplyToMsgID != tt.want.ReplyToMsgID || reply.TopMsgID != tt.want.TopMsgID {
+				t.Errorf("replyTarget() = %+v, want %+v", reply, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseSchedule(t *testing.T) {
+	now := time.Date(2026, 1, 2, 10, 0, 0, 0, time.Local)
+	got, err := parseSchedule("2026-01-02 10:01", now)
+	if err != nil || got != int(now.Add(time.Minute).Unix()) {
+		t.Errorf("parseSchedule() = %d, %v", got, err)
+	}
+	for _, at := range []string{"2026-01-02 10:00:05", "2026-01-01", "tomorrow"} {
+		if _, err := parseSchedule(at, now); err == nil {
+			t.Errorf("parseSchedule(%q) should fail", at)
+		}
+	}
+}
+
+func TestHandleSend_Options(t *testing.T) {
+	deps, fake := newFakeDeps(t, func(bin.Encoder) bin.Encoder {
+		return &tg.Updates{Updates: []tg.UpdateClass{&tg.UpdateMessageID{ID: 77}}}
+	}, config.PermSend)
+	at := time.Now().Add(time.Hour).Format("2006-01-02 15:04")
+	result := handleSend(ctx, deps, sendInput{Chat: channelChat.ref, Text: "<b>hi</b>", Format: "html", Topic: 7, ScheduleAt: at, Silent: true})
+	wantText(t, result, "Message scheduled in channel:200 for "+at, "[message ID: 77]")
+	req := requestOf[tg.MessagesSendMessageRequest](t, fake)
+	if req.Message != "hi" || len(req.Entities) != 1 || !req.Silent || req.ScheduleDate == 0 || req.ReplyTo.(*tg.InputReplyToMessage).ReplyToMsgID != 7 {
+		t.Errorf("unexpected request: %+v", req)
+	}
+	wantError(t, handleSend(ctx, deps, sendInput{Chat: channelChat.ref, Text: "x", Format: "bbcode"}), "unknown format")
+}
+
+func TestHandleSend_Album(t *testing.T) {
+	dir := t.TempDir()
+	var files []string
+	for _, name := range []string{"a.jpg", "b.pdf"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("data"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, path)
+	}
+
+	deps, fake := newFakeDeps(t, func(request bin.Encoder) bin.Encoder {
+		switch r := request.(type) {
+		case *tg.UploadSaveFilePartRequest:
+			return &tg.BoolTrue{}
+		case *tg.MessagesUploadMediaRequest:
+			if _, ok := r.Media.(*tg.InputMediaUploadedPhoto); ok {
+				media := &tg.MessageMediaPhoto{}
+				media.SetPhoto(&tg.Photo{ID: 1})
+				return media
+			}
+			media := &tg.MessageMediaDocument{}
+			media.SetDocument(&tg.Document{ID: 2})
+			return media
+		case *tg.MessagesSendMultiMediaRequest:
+			return &tg.Updates{Updates: []tg.UpdateClass{&tg.UpdateMessageID{ID: 8}, &tg.UpdateMessageID{ID: 9}}}
+		}
+		return nil
+	}, config.PermSend)
+	deps.Media.AllowedUploadDirs = []string{dir}
+
+	wantText(t, handleSend(ctx, deps, sendInput{Chat: userChat.ref, Text: "caption", Files: files}), "Album of 2 files sent", "with caption", "8, 9")
+	album := requestOf[tg.MessagesSendMultiMediaRequest](t, fake).MultiMedia
+	if len(album) != 2 || album[0].Message != "caption" || album[1].Message != "" || album[0].RandomID == album[1].RandomID {
+		t.Errorf("unexpected album: %+v", album)
+	}
+
+	wantError(t, handleSend(ctx, deps, sendInput{Chat: userChat.ref, Files: append(files, "/etc/passwd")}), "not under any allowed")
+	wantError(t, handleSend(ctx, deps, sendInput{Chat: userChat.ref, Files: make([]string, 11)}), "too many files")
 }

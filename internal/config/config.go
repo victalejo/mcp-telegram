@@ -38,6 +38,11 @@ const (
 	PermSend     Permission = "send"
 	PermDraft    Permission = "draft"
 	PermMarkRead Permission = "mark_read"
+	PermEdit     Permission = "edit"
+	PermDelete   Permission = "delete"
+	PermReact    Permission = "react"
+	PermPin      Permission = "pin"
+	PermVote     Permission = "vote"
 )
 
 type LimitsConfig struct {
@@ -160,6 +165,11 @@ var validPermissions = map[Permission]bool{
 	PermSend:     true,
 	PermDraft:    true,
 	PermMarkRead: true,
+	PermEdit:     true,
+	PermDelete:   true,
+	PermReact:    true,
+	PermPin:      true,
+	PermVote:     true,
 }
 
 var validLogLevels = map[string]bool{

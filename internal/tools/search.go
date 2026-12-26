@@ -18,6 +18,7 @@ type searchInput struct {
 	Limit    int    `json:"limit,omitempty" jsonschema:"Max results to return (default from config)"`
 	OffsetID int    `json:"offset_id,omitempty" jsonschema:"Message ID to start from for pagination"`
 	From     string `json:"from,omitempty" jsonschema:"Filter by sender: @username or user:ID"`
+	Topic    int    `json:"topic,omitempty" jsonschema:"Only search in this forum topic (see tg_topics)"`
 }
 
 func registerSearch(server *mcp.Server, deps *Deps) {
@@ -58,6 +59,7 @@ func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallT
 		Filter:   &tg.InputMessagesFilterEmpty{},
 		Limit:    limit,
 		OffsetID: input.OffsetID,
+		TopMsgID: input.Topic,
 	}
 
 	// Optional sender filter.

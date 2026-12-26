@@ -22,6 +22,7 @@ type historyInput struct {
 	OffsetID   int    `json:"offset_id,omitempty" jsonschema:"Message ID to start from for pagination"`
 	Since      string `json:"since,omitempty" jsonschema:"Read messages from this date (format: 2006-01-02 or 2006-01-02 15:04)"`
 	Until      string `json:"until,omitempty" jsonschema:"Read messages until this date (format: 2006-01-02 or 2006-01-02 15:04)"`
+	Topic      int    `json:"topic,omitempty" jsonschema:"Only return messages of this forum topic (see tg_topics)"`
 	DownloadTo string `json:"download_to,omitempty" jsonschema:"Directory to download media to (overrides config)"`
 }
 
@@ -43,7 +44,7 @@ func parseDate(s string) (time.Time, error) {
 func registerHistory(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_history",
-		Description: "Get message history from a whitelisted chat. Supports pagination (offset_id) and date range filtering (since/until).",
+		Description: "Get message history from a whitelisted chat. Supports pagination (offset_id), date range filtering (since/until) and forum topics (topic).",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: ptrBool(false),
@@ -82,18 +83,15 @@ func registerHistory(server *mcp.Server, deps *Deps) {
 			limit = deps.Limits.MaxMessagesPerRequest
 		}
 
-		qb := messages.NewQueryBuilder(deps.API).
-			GetHistory(peer.InputPeer()).
-			BatchSize(limit)
-
+		iter := historyIterator(deps, peer.InputPeer(), input.Topic, limit)
 		if input.OffsetID > 0 {
-			qb = qb.OffsetID(input.OffsetID)
+			iter.OffsetID(input.OffsetID)
 		}
 
 		// If until is set, use OffsetDate to start from that point.
 		// Telegram returns messages BEFORE OffsetDate.
 		if !untilTime.IsZero() && input.OffsetID == 0 {
-			qb = qb.OffsetDate(int(untilTime.Unix()) + 1)
+			iter.OffsetDate(int(untilTime.Unix()) + 1)
 		}
 
 		// Build effective media config: download_to overrides config.
@@ -122,7 +120,6 @@ func registerHistory(server *mcp.Server, deps *Deps) {
 		effectiveDeps.Media = mediaCfg
 
 		dl := downloader.NewDownloader()
-		iter := qb.Iter()
 		var lines []string
 		count := 0
 		lastID := 0
@@ -173,6 +170,16 @@ func registerHistory(server *mcp.Server, deps *Deps) {
 			},
 		}, nil, nil
 	})
+}
+
+// historyIterator iterates over a whole chat or, if topic is set, over one of
+// its forum topics.
+func historyIterator(deps *Deps, chat tg.InputPeerClass, topic, batchSize int) *messages.Iterator {
+	query := messages.NewQueryBuilder(deps.API)
+	if topic > 0 {
+		return query.GetReplies(chat).MsgID(topic).BatchSize(batchSize).Iter()
+	}
+	return query.GetHistory(chat).BatchSize(batchSize).Iter()
 }
 
 // formatMedia returns a text representation of the message's media.
