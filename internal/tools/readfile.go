@@ -61,6 +61,8 @@ type readFileInput struct {
 	Chat      string `json:"chat" jsonschema:"Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	MessageID int    `json:"message_id" jsonschema:"ID of the message that has the file"`
 	Pages     string `json:"pages,omitempty" jsonschema:"PDF only: pages to read, such as 3 or 5-12 (default: the first 20)"`
+	Sheet     string `json:"sheet,omitempty" jsonschema:"Excel only: name of the sheet to read (default: all that are not hidden)"`
+	Lines     string `json:"lines,omitempty" jsonschema:"Excel and Word only: rows or paragraphs to read, such as 201-400 (default: as many as fit)"`
 	Start     int    `json:"start,omitempty" jsonschema:"Audio and video only: second to start at (default: 0)"`
 	End       int    `json:"end,omitempty" jsonschema:"Audio and video only: second to stop at (default and maximum: 10 minutes after start)"`
 	Frames    int    `json:"frames,omitempty" jsonschema:"Video only: number of frames to show, spread evenly between start and end (default: 6, maximum: 12)"`
@@ -69,10 +71,11 @@ type readFileInput struct {
 func registerReadFile(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "tg_read_file",
-		Description: "Read the PDF, audio or video of a message in a whitelisted chat. PDFs return their text, and scanned pages as images. " +
+		Description: "Read the PDF, Word, Excel, audio or video file of a message in a whitelisted chat. PDFs return their text, and scanned pages as images. " +
+			"Word files (.docx) return their text and tables, and Excel files (.xlsx) a table for each sheet. " +
 			"Audio returns a transcription. Videos return frames and a transcription of the sound. " +
-			"Use pages, or start and end, to read long files in parts. Transcriptions need Telegram Premium. " +
-			"For files that are not voice messages, a temporary voice messages are sent to Saved Messages and deleted.",
+			"Use pages, lines, or start and end, to read long files in parts. Transcriptions need Telegram Premium. " +
+			"For audio and video that are not voice messages, temporary voice messages are sent to Saved Messages and deleted.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    false, // Transcribing creates temporary messages.
 			DestructiveHint: ptrBool(false),
@@ -101,7 +104,7 @@ func handleReadFile(ctx context.Context, deps *Deps, input readFileInput) *mcp.C
 	}
 	kind := readableKind(doc)
 	if kind == "" {
-		return toolError(fmt.Sprintf("cannot read %s (%s): only PDF, audio and video files are supported", describeDocument(doc), doc.MimeType))
+		return toolError(fmt.Sprintf("cannot read %s (%s): only PDF, Word (.docx), Excel (.xlsx), audio and video files are supported", describeDocument(doc), doc.MimeType))
 	}
 
 	// Telegram transcribes these itself, so there is nothing to download.
@@ -113,8 +116,12 @@ func handleReadFile(ctx context.Context, deps *Deps, input readFileInput) *mcp.C
 		return textResult(fmt.Sprintf("[%s]\n\n%s", describeDocument(doc), text))
 	}
 
-	if doc.Size > maxReadFileSize {
-		return toolError(fmt.Sprintf("the file is too large: %s (maximum: %s)", formatSize(doc.Size), formatSize(maxReadFileSize)))
+	maxSize := int64(maxReadFileSize)
+	if kind == "word" || kind == "excel" {
+		maxSize = maxOfficeFileSize
+	}
+	if doc.Size > maxSize {
+		return toolError(fmt.Sprintf("the file is too large: %s (maximum: %s)", formatSize(doc.Size), formatSize(maxSize)))
 	}
 	select {
 	case openFiles <- struct{}{}:
@@ -133,9 +140,14 @@ func handleReadFile(ctx context.Context, deps *Deps, input readFileInput) *mcp.C
 	}
 
 	var content []mcp.Content
-	if kind == "pdf" {
+	switch kind {
+	case "pdf":
 		content, err = readPDF(ctx, path, input.Pages)
-	} else {
+	case "word":
+		content, err = readWord(ctx, path, input.Lines)
+	case "excel":
+		content, err = readExcel(ctx, path, input.Sheet, input.Lines)
+	default:
 		content, err = readRecording(ctx, deps, path, input, func(ctx context.Context) (string, error) {
 			return transcribe(ctx, deps, chat.peer.InputPeer(), msg.ID)
 		}, isRoundVideo(doc))
@@ -147,18 +159,23 @@ func handleReadFile(ctx context.Context, deps *Deps, input readFileInput) *mcp.C
 	return &mcp.CallToolResult{Content: append([]mcp.Content{header}, content...)}
 }
 
-// readableKind returns pdf, voice, audio or video, or nothing if the file
-// cannot be read.
+// readableKind returns pdf, word, excel, voice, audio or video, or nothing if
+// the file cannot be read.
 func readableKind(doc *tg.Document) string {
 	if _, sticker := stickerEmoji(doc); sticker {
 		return ""
 	}
 	kind := classifyDocument(doc)
+	extension := strings.ToLower(filepath.Ext(documentName(doc)))
 	switch {
 	case kind != "document":
 		return kind
-	case doc.MimeType == "application/pdf" || strings.EqualFold(filepath.Ext(documentName(doc)), ".pdf"):
+	case doc.MimeType == "application/pdf" || extension == ".pdf":
 		return "pdf"
+	case doc.MimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || extension == ".docx" || extension == ".docm":
+		return "word"
+	case doc.MimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || extension == ".xlsx" || extension == ".xlsm":
+		return "excel"
 	case strings.HasPrefix(doc.MimeType, "audio/"):
 		return "audio"
 	case strings.HasPrefix(doc.MimeType, "video/"):
@@ -228,19 +245,25 @@ func parsePages(pages string, total int) (first, last int, err error) {
 	if pages == "" {
 		return 1, min(defaultPDFPages, total), nil
 	}
-	from, to, isRange := strings.Cut(pages, "-")
-	first, err = strconv.Atoi(strings.TrimSpace(from))
-	last = first
-	if err == nil && isRange {
-		last, err = strconv.Atoi(strings.TrimSpace(to))
-	}
-	if err != nil || first < 1 || last < first {
+	first, last, ok := parseRange(pages)
+	if !ok {
 		return 0, 0, fmt.Errorf("invalid pages %q: use a page or a range, such as 3 or 5-12", pages)
 	}
 	if first > total {
 		return 0, 0, fmt.Errorf("invalid pages %q: the PDF has %d page(s)", pages, total)
 	}
 	return first, min(last, total), nil
+}
+
+// parseRange reads a number or a range, such as 3 or 5-12.
+func parseRange(value string) (first, last int, ok bool) {
+	from, to, isRange := strings.Cut(value, "-")
+	first, err := strconv.Atoi(strings.TrimSpace(from))
+	last = first
+	if err == nil && isRange {
+		last, err = strconv.Atoi(strings.TrimSpace(to))
+	}
+	return first, last, err == nil && first >= 1 && last >= first
 }
 
 // readRecording returns the frames and the speech of an audio or video file.
