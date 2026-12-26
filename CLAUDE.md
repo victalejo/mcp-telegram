@@ -8,7 +8,7 @@ MCP-сервер на Go для интеграции Claude Code с Telegram ч�
 - `internal/config` — YAML-конфиг
 - `internal/acl` — ACL-движок (белый список чатов, гранулярные права)
 - `internal/telegram` — долгоживущий Telegram-клиент, peer resolution через peers.Manager
-- `internal/tools` — 6 MCP-инструментов (tg_me, tg_dialogs, tg_history, tg_send, tg_draft, tg_mark_read)
+- `internal/tools` — MCP-инструменты, по одному файлу на инструмент; полный список в README.md
 - `internal/ratelimit` — глобальный rate limiter
 
 ## Verification Commands
@@ -25,9 +25,3 @@ go test ./...
 # Vet
 go vet ./...
 ```
-
-## Planning Files
-
-- `task_plan.md` — phases and current status
-- `architecture.md` — detailed module design
-- `features.md` — **ALWAYS CHECK** for implemented behavior and examples

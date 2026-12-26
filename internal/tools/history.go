@@ -133,12 +133,8 @@ func registerHistory(server *mcp.Server, deps *Deps) {
 			}
 
 			elem := iter.Value()
-			msg, ok := elem.Msg.(*tg.Message)
-			if !ok {
-				continue
-			}
-
-			msgTime := time.Unix(int64(msg.Date), 0).In(time.Local)
+			msg := elem.Msg
+			msgTime := time.Unix(int64(msg.GetDate()), 0).In(time.Local)
 
 			// Stop if message is older than since.
 			if !sinceTime.IsZero() && msgTime.Before(sinceTime) {
@@ -150,19 +146,8 @@ func registerHistory(server *mcp.Server, deps *Deps) {
 				continue
 			}
 
-			from := resolveFromName(msg, elem.Peer, elem.Entities)
-			ts := msgTime.Format("2006-01-02 15:04")
-			text := msg.Message
-			if text == "" {
-				text = formatMedia(ctx, &effectiveDeps, dl, msg, elem.Peer)
-			} else if msg.Media != nil {
-				// Message has both text and media.
-				mediaText := formatMedia(ctx, &effectiveDeps, dl, msg, elem.Peer)
-				text += " " + mediaText
-			}
-
-			lines = append(lines, fmt.Sprintf("[%d] %s (%s): %s", msg.ID, from, ts, text))
-			lastID = msg.ID
+			lines = append(lines, renderMessage(ctx, &effectiveDeps, dl, msg, elem.Peer, elem.Entities))
+			lastID = msg.GetID()
 			count++
 		}
 		if err := iter.Err(); err != nil {
@@ -227,6 +212,10 @@ func formatMedia(ctx context.Context, deps *Deps, dl *downloader.Downloader, msg
 				break
 			}
 		}
+		if emoji, ok := stickerEmoji(doc); ok {
+			label = "[" + joinNonEmpty(" ", "sticker", emoji) + "]"
+			break
+		}
 		label = fmt.Sprintf("[%s]", mediaType)
 	case *tg.MessageMediaGeo:
 		label = "[location]"
@@ -235,7 +224,15 @@ func formatMedia(ctx context.Context, deps *Deps, dl *downloader.Downloader, msg
 	case *tg.MessageMediaWebPage:
 		return "[webpage]" // No deep link needed for webpages.
 	case *tg.MessageMediaPoll:
-		label = "[poll]"
+		label = formatPoll(media)
+	case *tg.MessageMediaToDo:
+		label = formatChecklist(media)
+	case *tg.MessageMediaStory:
+		label = formatStory(media)
+	case *tg.MessageMediaWidget:
+		label = "[widget]"
+	case *tg.MessageMediaUnsupported:
+		label = "[unsupported media]"
 	case *tg.MessageMediaVenue:
 		label = "[venue]"
 	case *tg.MessageMediaGeoLive:

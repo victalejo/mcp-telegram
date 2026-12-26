@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Prgebish/mcp-telegram/internal/config"
 	"github.com/gotd/td/telegram/downloader"
@@ -107,23 +106,13 @@ func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallT
 	var lines []string
 	var lastID int
 	for _, msgClass := range messages {
-		msg, ok := msgClass.(*tg.Message)
+		msg, ok := msgClass.AsNotEmpty()
 		if !ok {
 			continue
 		}
 
-		from := resolveFromName(msg, chatPeer.InputPeer(), entities)
-		ts := time.Unix(int64(msg.Date), 0).In(time.Local).Format("2006-01-02 15:04")
-		text := msg.Message
-		if text == "" {
-			text = formatMedia(ctx, deps, dl, msg, chatPeer.InputPeer())
-		} else if msg.Media != nil {
-			mediaText := formatMedia(ctx, deps, dl, msg, chatPeer.InputPeer())
-			text += " " + mediaText
-		}
-
-		lines = append(lines, fmt.Sprintf("[%d] %s (%s): %s", msg.ID, from, ts, text))
-		lastID = msg.ID
+		lines = append(lines, renderMessage(ctx, deps, dl, msg, chatPeer.InputPeer(), entities))
+		lastID = msg.GetID()
 	}
 
 	if len(lines) == 0 {

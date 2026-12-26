@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/Prgebish/mcp-telegram/internal/config"
 	"github.com/gotd/td/telegram/uploader"
@@ -113,28 +112,10 @@ func sendFile(ctx context.Context, deps *Deps, peer Peer, input sendInput, reply
 		return toolError(fmt.Sprintf("failed to upload file: %v", err)), nil, nil
 	}
 
-	// Determine media type by extension.
-	ext := strings.ToLower(filepath.Ext(input.File))
-	var media tg.InputMediaClass
-
-	switch ext {
-	case ".jpg", ".jpeg", ".png", ".gif", ".webp":
-		media = &tg.InputMediaUploadedPhoto{
-			File: uploaded,
-		}
-	default:
-		media = &tg.InputMediaUploadedDocument{
-			File: uploaded,
-			Attributes: []tg.DocumentAttributeClass{
-				&tg.DocumentAttributeFilename{FileName: filepath.Base(input.File)},
-			},
-		}
-	}
-
 	caption := input.Text
 	_, err = deps.API.MessagesSendMedia(ctx, &tg.MessagesSendMediaRequest{
 		Peer:     peer.InputPeer(),
-		Media:    media,
+		Media:    uploadedMedia(uploaded, input.File),
 		Message:  caption,
 		RandomID: rand.Int64(),
 		ReplyTo:  replyTo,

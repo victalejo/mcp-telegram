@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 
@@ -200,7 +201,7 @@ func runServe() {
 
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "mcp-telegram",
-		Version: "0.1.0",
+		Version: serverVersion(),
 	}, nil)
 
 	deps := &tools.Deps{
@@ -229,6 +230,19 @@ func (r *peerResolver) ResolvePeerForTool(ctx context.Context, ref string) (tool
 }
 
 // --- helpers ---
+
+// version is set by GoReleaser at build time.
+var version string
+
+func serverVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "dev"
+}
 
 func findFlag(name string, args []string) string {
 	for i, arg := range args {
