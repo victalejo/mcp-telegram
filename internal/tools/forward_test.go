@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,29 +115,23 @@ func TestHandleForward_APIError(t *testing.T) {
 }
 
 func TestHandleForward_Success(t *testing.T) {
-	var capturedIDs []int
-	api := mockTgClient(func(_ context.Context, input bin.Encoder, output bin.Decoder) error {
-		if req, ok := input.(*tg.MessagesForwardMessagesRequest); ok {
-			capturedIDs = req.ID
-		}
-		if v, ok := output.(*tg.UpdatesBox); ok {
-			v.Updates = &tg.Updates{}
-		}
-		return nil
-	})
-	deps := newTestDeps(newAllowedResolver(), api, config.PermRead, config.PermSend)
-	result := handleForward(context.Background(), deps, forwardInput{
-		FromChat: "@testchat", ToChat: "@testchat", MessageIDs: "100, 200, 300",
-	})
-	if result.IsError {
-		t.Fatalf("unexpected error: %s", resultText(result))
-	}
-	if len(capturedIDs) != 3 || capturedIDs[0] != 100 || capturedIDs[1] != 200 || capturedIDs[2] != 300 {
-		t.Errorf("forwarded IDs = %v, want [100 200 300]", capturedIDs)
-	}
-	text := resultText(result)
-	if !strings.Contains(text, "Forwarded 3 message(s)") {
-		t.Errorf("result = %q, want 'Forwarded 3 message(s)'", text)
+	for _, source := range []chatFixture{userChat, groupChat, channelChat} {
+		t.Run(source.ref, func(t *testing.T) {
+			deps, fake := newFakeDeps(t, func(request bin.Encoder) bin.Encoder {
+				if _, ok := request.(*tg.MessagesGetMessagesRequest); ok {
+					return messagesIn(source.peer, 100, 200, 300)
+				}
+				return &tg.Updates{}
+			}, config.PermRead, config.PermSend)
+			result := handleForward(ctx, deps, forwardInput{
+				FromChat: source.ref, ToChat: userChat.ref, MessageIDs: "100, 200, 300",
+			})
+			wantText(t, result, "Forwarded 3 message(s)")
+			req := requestOf[tg.MessagesForwardMessagesRequest](t, fake)
+			if !slices.Equal(req.ID, []int{100, 200, 300}) {
+				t.Errorf("forwarded IDs = %v, want [100 200 300]", req.ID)
+			}
+		})
 	}
 }
 

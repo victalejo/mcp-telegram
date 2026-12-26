@@ -36,6 +36,9 @@ var messageActions = map[string]struct {
 	"transcribe": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
 		return handleTranscribe(ctx, deps, transcribeInput{Chat: chat, MessageID: 5})
 	}},
+	"forward": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
+		return handleForward(ctx, deps, forwardInput{FromChat: chat, ToChat: chat, MessageIDs: "5"})
+	}},
 	"message": {config.PermRead, func(deps *Deps, chat string) *mcp.CallToolResult {
 		return handleMessage(ctx, deps, messageInput{Chat: chat, MessageID: 5})
 	}},
@@ -80,7 +83,7 @@ func TestMessageActions_RejectMessagesOfOtherChats(t *testing.T) {
 						return messagesIn(&tg.PeerUser{UserID: 999}, 5)
 					}
 					return nil
-				}, action.perm)
+				}, action.perm, config.PermSend) // forwarding also needs a destination
 
 				result := action.call(deps, chat.ref)
 				wantError(t, result, "message 5 not found in "+chat.ref)

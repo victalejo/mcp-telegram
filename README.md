@@ -88,6 +88,7 @@ Sin Telegram Premium, Telegram limita el uso de varias de estas funciones. Si un
 - En chats privados y grupos básicos, `tg_delete` borra solo tu copia, salvo que indiques `for_everyone`. En canales y supergrupos siempre se borra para todos.
 - En tus Mensajes guardados, las reacciones requieren Telegram Premium.
 - `tg_pin` no notifica a los miembros, salvo que indiques `notify`.
+- `tg_transcribe` puede requerir Telegram Premium: sin él, Telegram permite pocas transcripciones gratuitas o ninguna.
 - `tg_feed` requiere Telegram Premium. No incluye la sección «Para ti» de Telegram: recomienda canales que no sigues y que, por tanto, no están en tu lista blanca.
 
 ## Qué puedes hacer
@@ -321,7 +322,7 @@ Con esta sección, `tg_history` y `tg_message` descargan los archivos en `direct
 
 - **Acceso denegado por defecto**: ningún chat es accesible si no está en la lista blanca. Las búsquedas globales, el feed y las comunidades omiten los demás chats.
 - **Permisos separados**: editar, borrar, reaccionar, fijar y votar requieren cada uno su propio permiso.
-- **Comprobación de los mensajes**: en chats privados y grupos básicos, Telegram identifica los mensajes solo por su ID, sin tener en cuenta el chat. Antes de editar, borrar, reaccionar, fijar, votar, transcribir, resumir o traducir, el servidor comprueba que el mensaje pertenezca al chat autorizado.
+- **Comprobación de los mensajes**: en chats privados y grupos básicos, Telegram identifica los mensajes solo por su ID, sin tener en cuenta el chat. Antes de reenviar, editar, borrar, reaccionar, fijar, votar, transcribir, resumir o traducir, el servidor comprueba que el mensaje pertenezca al chat autorizado.
 - **Acceso limitado a archivos**: `tg_send` solo lee de `allowed_upload_dirs`, y `download_to` solo admite `media.directory` y sus subdirectorios.
 - **Permisos del archivo de sesión**: siempre `0600` (solo el propietario puede leerlo y escribirlo).
 - **Sin secretos en los registros**: los hashes de la API, los tokens de sesión y las claves de autenticación nunca se escriben en los logs.

@@ -59,6 +59,13 @@ func handleForward(ctx context.Context, deps *Deps, input forwardInput) *mcp.Cal
 		return toolError(fmt.Sprintf("access denied: %s does not have 'send' permission", input.ToChat))
 	}
 
+	// For private chats and basic groups Telegram ignores the source chat and
+	// forwards whatever message has the ID.
+	source := chatTarget{ref: input.FromChat, peer: fromPeer, identity: fromIdentity}
+	if err := checkMessages(ctx, deps, source, ids...); err != nil {
+		return apiError("forward messages", err)
+	}
+
 	// Generate random IDs for each message.
 	randomIDs := make([]int64, len(ids))
 	for i := range randomIDs {

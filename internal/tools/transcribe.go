@@ -17,7 +17,7 @@ type transcribeInput struct {
 func registerTranscribe(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_transcribe",
-		Description: "Transcribe a voice or video message in a whitelisted chat with Telegram's speech recognition. Without Telegram Premium only a few transcriptions per week are free.",
+		Description: "Transcribe a voice or video message in a whitelisted chat with Telegram's speech recognition. Without Telegram Premium, Telegram allows only a few free transcriptions or none at all.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    false, // Uses up the free quota.
 			DestructiveHint: ptrBool(false),
