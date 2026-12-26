@@ -4,165 +4,158 @@
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An [MCP](https://modelcontextprotocol.io) server that connects AI assistants like Claude to your **real Telegram account** via the User API (MTProto). Not a bot — Claude reads and sends messages as you.
+Servidor [MCP](https://modelcontextprotocol.io) que conecta asistentes de IA como Claude con tu **cuenta real de Telegram** mediante la User API (MTProto). No es un bot: Claude lee y envía mensajes como si fueras tú.
 
-Built with [gotd/td](https://github.com/gotd/td) and the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk).
+Está hecho con [gotd/td](https://github.com/gotd/td) (capa 237 de la API de Telegram) y el [SDK oficial de MCP para Go](https://github.com/modelcontextprotocol/go-sdk).
 
-> **Telegram API Terms of Service**: This project uses the Telegram User API. You must obtain your own `api_id` and `api_hash` from [my.telegram.org](https://my.telegram.org) and comply with the [Telegram API Terms of Service](https://core.telegram.org/api/terms). Misuse of the User API (spam, bulk messaging, scraping) may result in your account being banned. You are solely responsible for how you use this tool.
+> **Términos de servicio de la API de Telegram**: este proyecto usa la User API de Telegram. Debes obtener tus propios `api_id` y `api_hash` en [my.telegram.org](https://my.telegram.org) y cumplir los [términos de servicio de la API](https://core.telegram.org/api/terms). El mal uso de la User API (spam, envíos masivos, scraping) puede causar el bloqueo de tu cuenta. Eres el único responsable del uso que le des a esta herramienta.
 
-## Contents
+Este repositorio es un fork de [Prgebish/mcp-telegram](https://github.com/Prgebish/mcp-telegram) con más herramientas. Para usarlas hay que [compilarlo desde el código](#instalación).
 
-- [Features](#features)
-- [What you can do with it](#what-you-can-do-with-it)
-- [How it compares to chaindead/telegram-mcp](#how-it-compares-to-chaindeadtelegram-mcp)
-- [Quick start](#quick-start)
-- [Client configuration](#client-configuration)
-- [Configuration reference](#configuration)
-- [Security](#security)
+## Contenido
 
----
-
-## Features
-
-| Tool | What it does | Required permission |
-|------|-------------|---------------------|
-| `tg_me` | Returns current account info | — |
-| `tg_dialogs` | Lists dialogs visible to the ACL whitelist | — |
-| `tg_history` | Fetches message history with pagination, date filtering, and media download | `read` |
-| `tg_search` | Searches messages in a chat by text query, with optional sender filter | `read` |
-| `tg_send` | Sends a text message or file, with optional reply-to | `send` |
-| `tg_forward` | Forwards messages from one chat to another | `read` + `send` |
-| `tg_draft` | Saves a draft message (does not send) | `draft` |
-| `tg_mark_read` | Marks a chat as read | `mark_read` |
-
-**Additional capabilities:**
-
-- File and photo sending
-- Forward messages between chats
-- Reply to specific messages
-- Download photos and documents from message history
-- Filter history by date range (`since` / `until`)
-- Typed peer references (`user:ID`, `chat:ID`, `channel:ID`) to prevent ID collisions
-- Lazy peer resolution — avoids `FLOOD_WAIT` errors at startup
-- Global rate limiting at the RPC level
-
-## What you can do with it
-
-Once connected, you can ask your AI assistant things like:
-
-**Catch up on messages**
-- "Check my unread Telegram messages and give me a summary"
-- "What did @alice write in the last 24 hours?"
-- "Show me messages from the Dev Team chat since Monday"
-
-**Reply and communicate**
-- "Draft a response to the last message from @bob — don't send it yet"
-- "Send 'sounds good, let's meet at 3pm' to @alice"
-- "Reply to message 1234 in the project chat with my feedback"
-
-**Manage your inbox**
-- "Mark all read in the news channel"
-- "Which of my whitelisted chats have unread messages?"
-- "Download the photos from today's messages in the design chat"
-
-**Research and analyze**
-- "Find all messages mentioning the deployment in the last week"
-- "Summarize the discussion in the team chat from yesterday"
-- "What files were shared in the project channel this month?"
+- [Herramientas](#herramientas)
+- [Qué puedes hacer](#qué-puedes-hacer)
+- [Comparación con chaindead/telegram-mcp](#comparación-con-chaindeadtelegram-mcp)
+- [Inicio rápido](#inicio-rápido)
+- [Configuración del cliente](#configuración-del-cliente)
+- [Referencia de configuración](#referencia-de-configuración)
+- [Seguridad](#seguridad)
 
 ---
 
-## How it compares to chaindead/telegram-mcp
+## Herramientas
+
+### Leer
+
+| Herramienta | Qué hace | Permiso |
+|-------------|----------|---------|
+| `tg_me` | Muestra los datos de la cuenta conectada | — |
+| `tg_dialogs` | Lista los chats incluidos en la lista blanca | — |
+| `tg_history` | Lee el historial de un chat o de un tema de foro, con paginación, filtro por fechas y descarga de archivos | `read` |
+| `tg_message` | Lee un mensaje completo, incluidos los mensajes enriquecidos largos que el historial recorta | `read` |
+| `tg_search` | Busca mensajes en un chat, con filtro opcional por remitente o tema | `read` |
+| `tg_search_global` | Busca mensajes en todos los chats con permiso de lectura | `read` |
+| `tg_topics` | Lista los temas de un grupo con foro | `read` |
+| `tg_members` | Lista los miembros de un grupo o canal, con su rol y etiqueta | `read` |
+| `tg_scheduled` | Lista tus mensajes programados en un chat | `read` |
+| `tg_communities` | Lista tus comunidades y sus grupos y canales | `read` |
+| `tg_feed` | Lee en un solo feed las publicaciones de los canales que sigues | `read` |
+
+### Escribir y actuar
+
+| Herramienta | Qué hace | Permiso |
+|-------------|----------|---------|
+| `tg_send` | Envía un mensaje, un archivo o un álbum; admite formato, respuestas, temas, programación y envío silencioso | `send` |
+| `tg_forward` | Reenvía mensajes de un chat a otro | `read` en el origen y `send` en el destino |
+| `tg_draft` | Guarda un borrador sin enviarlo | `draft` |
+| `tg_mark_read` | Marca un chat como leído | `mark_read` |
+| `tg_edit` | Edita el texto de un mensaje tuyo | `edit` |
+| `tg_delete` | Borra mensajes o cancela mensajes programados | `delete` |
+| `tg_react` | Pone o quita tu reacción a un mensaje | `react` |
+| `tg_pin` | Fija o desfija un mensaje | `pin` |
+| `tg_vote` | Vota en una encuesta o retira tu voto | `vote` |
+
+### IA de Telegram
+
+Estas herramientas procesan el texto o el audio en los servidores de Telegram y no publican nada en ningún chat.
+
+| Herramienta | Qué hace | Permiso |
+|-------------|----------|---------|
+| `tg_transcribe` | Transcribe un mensaje de voz o de video | `read` |
+| `tg_summarize` | Resume un mensaje largo | `read` |
+| `tg_translate` | Traduce mensajes de un chat o un texto cualquiera | `read` para mensajes; ninguno para texto |
+| `tg_compose` | Reescribe un texto: corrige, traduce, agrega emojis o cambia el tono | — |
+
+Sin Telegram Premium, Telegram limita el uso de varias de estas funciones. Si una llamada falla por ese motivo, el error lo indica.
+
+### Formatos de texto
+
+`tg_send`, `tg_edit` y `tg_draft` aceptan el parámetro `format`:
+
+| Valor | Resultado |
+|-------|-----------|
+| `plain` | Texto sin formato (valor por defecto) |
+| `markdown` | Negrita, cursiva, código, enlaces, citas y menciones |
+| `html` | Lo mismo, con las etiquetas HTML que admite Telegram |
+| `rich` | Mensaje enriquecido a partir de Markdown, con títulos, listas, tablas y fórmulas. No sirve para pies de foto y puede requerir Telegram Premium |
+
+### Detalles útiles
+
+- El historial describe encuestas, listas de tareas, historias, stickers y mensajes de servicio, además del texto y los archivos.
+- Los archivos MP4 y MOV se envían como video y los GIF como animación.
+- Un álbum admite entre 2 y 10 archivos. Las fotos y los videos se pueden mezclar; los documentos y los audios, no.
+- En chats privados y grupos básicos, `tg_delete` borra solo tu copia, salvo que indiques `for_everyone`. En canales y supergrupos siempre se borra para todos.
+- `tg_pin` no notifica a los miembros, salvo que indiques `notify`.
+- `tg_feed` no incluye la sección «Para ti» de Telegram: recomienda canales que no sigues y que, por tanto, no están en tu lista blanca.
+
+## Qué puedes hacer
+
+Una vez conectado, puedes pedirle a tu asistente cosas como estas:
+
+**Ponerte al día**
+- «Revisa mis mensajes sin leer de Telegram y hazme un resumen»
+- «¿Qué escribió @alice en las últimas 24 horas?»
+- «Transcribe la nota de voz que me mandó @bob»
+- «Muéstrame lo último de los canales que sigo»
+
+**Responder y comunicarte**
+- «Redacta una respuesta al último mensaje de @bob, pero no la envíes todavía»
+- «Envíale a @alice "listo, nos vemos a las 3"»
+- «Programa este recordatorio en el chat del equipo para mañana a las 9»
+- «Manda estas tres fotos como álbum al chat de diseño»
+
+**Organizar tus chats**
+- «Marca como leído el canal de noticias»
+- «Fija el mensaje con la agenda en el grupo del proyecto»
+- «Descarga las fotos de hoy del chat de diseño»
+
+**Investigar y analizar**
+- «Busca en todos mis chats quién mencionó el despliegue»
+- «Resume la discusión de ayer en el tema "Lanzamientos"»
+- «¿Quiénes son los administradores de este grupo?»
+
+---
+
+## Comparación con chaindead/telegram-mcp
+
+Comparado con la versión 0.2.1 (mayo de 2026).
 
 | | mcp-telegram | chaindead/telegram-mcp |
 |---|---|---|
-| Access control | Default-deny ACL whitelist with granular per-chat permissions | Full access to all chats |
-| Peer addressing | Typed references (`user:ID`, `chat:ID`, `channel:ID`) | Numeric IDs only (collision-prone) |
-| Configuration | YAML config with environment variable expansion | CLI flags |
-| Startup safety | Lazy peer resolution (no bulk API calls) | Eager resolution (FLOOD_WAIT risk) |
-| Rate limiting | Built-in token bucket middleware | None |
-| File support | Send files, photos; download media from history | Text only |
-| Reply support | Yes | No |
-| Date filtering | Yes | No |
+| Control de acceso | Lista blanca que deniega por defecto, con permisos por chat | Acceso a todos los chats |
+| Enviar mensajes | Envía, edita, programa y borra, según los permisos | Solo guarda borradores |
+| Archivos | Envía archivos y álbumes, y descarga los del historial | Solo texto |
+| Referencias a chats | `@username`, `user:ID`, `chat:ID`, `channel:ID` | `@username`, `cht[ID]`, `chn[ID:access_hash]` |
+| Búsqueda y filtro por fechas | Sí | No |
+| Límite de solicitudes | Integrado | No |
+| Configuración | Archivo YAML con variables de entorno | Opciones de línea de comandos y variables de entorno |
 
 ---
 
-## Quick start
+## Inicio rápido
 
-### Prerequisites
+### Requisitos
 
-- Go 1.26+
-- A Telegram account
-- API credentials from [my.telegram.org](https://my.telegram.org) (`api_id` and `api_hash`)
+- Go 1.26.1 o posterior
+- Una cuenta de Telegram
+- Credenciales de la API de [my.telegram.org](https://my.telegram.org) (`api_id` y `api_hash`)
 
-### Install
-
-**Homebrew (macOS / Linux):**
+### Instalación
 
 ```bash
-brew install Prgebish/tap/mcp-telegram
-```
-
-**NPX (no install needed):**
-
-```bash
-npx @prgebish/mcp-telegram serve --config config.yaml
-```
-
-**Pre-built binaries (macOS / Linux / Windows):**
-
-Download from [GitHub Releases](https://github.com/Prgebish/mcp-telegram/releases).
-
-**Go install:**
-
-```bash
-go install github.com/Prgebish/mcp-telegram/cmd/mcp-telegram@latest
-```
-
-**From source:**
-
-```bash
-git clone https://github.com/Prgebish/mcp-telegram.git
+git clone https://github.com/victalejo/mcp-telegram.git
 cd mcp-telegram
 go build ./cmd/mcp-telegram
 ```
 
-This produces `mcp-telegram` (or `mcp-telegram.exe` on Windows) in the current directory.
+Esto crea `mcp-telegram` (o `mcp-telegram.exe` en Windows) en el directorio actual.
 
-### Authenticate
+> Homebrew (`Prgebish/tap/mcp-telegram`), npx (`@prgebish/mcp-telegram`), `go install` y los binarios de [Prgebish/mcp-telegram](https://github.com/Prgebish/mcp-telegram/releases) instalan el proyecto original, sin las herramientas que agrega este fork.
 
-Run the auth command once to create a session file. You will be prompted for your phone number, the login code, and (if enabled) your 2FA password.
+### Configuración inicial
 
-**macOS / Linux:**
-
-```bash
-export TG_APP_ID=12345
-export TG_API_HASH="your_api_hash"
-
-mcp-telegram auth --config config.yaml
-```
-
-**Windows (PowerShell):**
-
-```powershell
-$env:TG_APP_ID = "12345"
-$env:TG_API_HASH = "your_api_hash"
-
-mcp-telegram.exe auth --config config.yaml
-```
-
-**Windows (cmd):**
-
-```cmd
-set TG_APP_ID=12345
-set TG_API_HASH=your_api_hash
-
-mcp-telegram.exe auth --config config.yaml
-```
-
-### Configure
-
-Create a `config.yaml`:
+Crea un archivo `config.yaml`, por ejemplo a partir de [`config.example.yaml`](config.example.yaml):
 
 ```yaml
 telegram:
@@ -175,7 +168,7 @@ acl:
     - match: "@username"
       permissions: [read, draft, mark_read]
     - match: "user:123456789"
-      permissions: [read, send]
+      permissions: [read, send, edit, react]
     - match: "channel:2225853048"
       permissions: [read, mark_read]
 
@@ -190,29 +183,60 @@ logging:
   level: info
 ```
 
-Environment variables in `${...}` syntax are expanded at load time.
+Las variables de entorno con la sintaxis `${...}` se reemplazan al cargar el archivo.
 
-### Client configuration
+### Autenticación
 
-The server communicates over stdio — your MCP client starts and manages the process.
+Ejecuta el comando `auth` una sola vez para crear el archivo de sesión. Te pedirá tu número de teléfono, el código de acceso y, si la tienes activada, la contraseña de la verificación en dos pasos.
 
-**Claude Code** (CLI — add via command):
+**macOS / Linux:**
 
 ```bash
-claude mcp add telegram -- /path/to/mcp-telegram serve --config /path/to/config.yaml
+export TG_APP_ID=12345
+export TG_API_HASH="tu_api_hash"
+
+./mcp-telegram auth --config config.yaml
 ```
 
-**Claude Desktop / Claude Code** (`~/.claude.json` or `claude_desktop_config.json`):
+**Windows (PowerShell):**
+
+```powershell
+$env:TG_APP_ID = "12345"
+$env:TG_API_HASH = "tu_api_hash"
+
+.\mcp-telegram.exe auth --config config.yaml
+```
+
+**Windows (cmd):**
+
+```cmd
+set TG_APP_ID=12345
+set TG_API_HASH=tu_api_hash
+
+mcp-telegram.exe auth --config config.yaml
+```
+
+### Configuración del cliente
+
+El servidor se comunica por stdio: tu cliente MCP inicia y administra el proceso.
+
+**Claude Code** (desde la terminal):
+
+```bash
+claude mcp add telegram -- /ruta/a/mcp-telegram serve --config /ruta/a/config.yaml
+```
+
+**Claude Desktop / Claude Code** (`claude_desktop_config.json` o `~/.claude.json`):
 
 ```json
 {
   "mcpServers": {
     "telegram": {
-      "command": "/path/to/mcp-telegram",
-      "args": ["serve", "--config", "/path/to/config.yaml"],
+      "command": "/ruta/a/mcp-telegram",
+      "args": ["serve", "--config", "/ruta/a/config.yaml"],
       "env": {
         "TG_APP_ID": "12345",
-        "TG_API_HASH": "your_api_hash"
+        "TG_API_HASH": "tu_api_hash"
       }
     }
   }
@@ -224,11 +248,11 @@ claude mcp add telegram -- /path/to/mcp-telegram serve --config /path/to/config.
 ```json
 {
   "telegram": {
-    "command": "/path/to/mcp-telegram",
-    "args": ["serve", "--config", "/path/to/config.yaml"],
+    "command": "/ruta/a/mcp-telegram",
+    "args": ["serve", "--config", "/ruta/a/config.yaml"],
     "env": {
       "TG_APP_ID": "12345",
-      "TG_API_HASH": "your_api_hash"
+      "TG_API_HASH": "tu_api_hash"
     }
   }
 }
@@ -236,34 +260,46 @@ claude mcp add telegram -- /path/to/mcp-telegram serve --config /path/to/config.
 
 ---
 
-## Configuration
+## Referencia de configuración
 
-### ACL
+### Control de acceso (ACL)
 
-The ACL is **default-deny**. Only chats explicitly listed in `acl.chats` are accessible, and only with the permissions you specify.
+El acceso está **denegado por defecto**. Solo se puede acceder a los chats que aparecen en `acl.chats`, y solo con los permisos que indiques.
 
-Supported match patterns:
+Formas de identificar un chat:
 
-| Pattern | Example | Description |
-|---------|---------|-------------|
-| `@username` | `@johndoe` | Match by Telegram username (case-insensitive) |
-| `+phone` | `+79001234567` | Match by phone number |
-| `user:ID` | `user:123456789` | Match a user by numeric ID |
-| `chat:ID` | `chat:987654321` | Match a group chat by numeric ID |
-| `channel:ID` | `channel:2225853048` | Match a channel or supergroup by numeric ID |
+| Patrón | Ejemplo | Descripción |
+|--------|---------|-------------|
+| `@username` | `@johndoe` | Nombre de usuario de Telegram, sin distinguir mayúsculas |
+| `+phone` | `+79001234567` | Número de teléfono |
+| `user:ID` | `user:123456789` | ID numérico de un usuario |
+| `chat:ID` | `chat:987654321` | ID numérico de un grupo básico |
+| `channel:ID` | `channel:2225853048` | ID numérico de un canal o supergrupo |
 
-Permission types: `read`, `send`, `draft`, `mark_read`.
+Permisos:
 
-If the same peer matches multiple rules (e.g. via `@username` and `user:ID`), permissions are merged — they never shadow each other.
+| Permiso | Permite |
+|---------|---------|
+| `read` | Leer, buscar, transcribir, resumir y traducir mensajes; ver miembros, temas y mensajes programados |
+| `send` | Enviar y programar mensajes y archivos; recibir reenvíos |
+| `draft` | Guardar borradores |
+| `mark_read` | Marcar el chat como leído |
+| `edit` | Editar tus mensajes |
+| `delete` | Borrar mensajes y cancelar los programados |
+| `react` | Poner y quitar reacciones |
+| `pin` | Fijar y desfijar mensajes |
+| `vote` | Votar en encuestas |
 
-### Rate limiting
+Si un mismo chat coincide con varias reglas (por ejemplo, por `@username` y por `user:ID`), sus permisos se suman.
 
-The `limits.rate` section configures a global token bucket that wraps all Telegram RPC calls:
+### Límite de solicitudes
 
-- `requests_per_second` — sustained rate (default: 2.0)
-- `burst` — maximum burst size (default: 3)
+La sección `limits.rate` configura un límite global para todas las llamadas a Telegram:
 
-### Media download
+- `requests_per_second`: ritmo sostenido (por defecto, 2.0)
+- `burst`: tamaño máximo de una ráfaga (por defecto, 3)
+
+### Archivos
 
 ```yaml
 media:
@@ -274,28 +310,26 @@ media:
     - ~/Downloads
 ```
 
-When configured, `tg_history` will automatically download media files to the specified directory. The `download_to` parameter can override the path, but only to `media.directory` or its subdirectories.
+Con esta sección, `tg_history` y `tg_message` descargan los archivos en `directory`. En `tg_history`, el parámetro `download_to` permite elegir otra ruta, siempre que sea `media.directory` o uno de sus subdirectorios.
 
-`allowed_upload_dirs` restricts which directories `tg_send` can read files from. File sending is disabled unless this is configured.
-
----
-
-## Security
-
-- **Default-deny ACL** — no chat is accessible unless explicitly whitelisted
-- **Filesystem boundary** — `tg_send` can only read files from `allowed_upload_dirs`; `download_to` is restricted to subdirectories of `media.directory`
-- **Session file permissions** — enforced to `0600` (owner-only read/write)
-- **No secret logging** — API hashes, session tokens, and auth keys are never written to logs
-- **No access hash exposure** — internal Telegram access hashes are stripped from all tool output
-- **Rate limiting** — prevents accidental API abuse
-- **Local timezone** — date filters use your system timezone, not UTC
+`allowed_upload_dirs` limita los directorios desde los que `tg_send` puede leer archivos. Sin esta opción, el envío de archivos está desactivado.
 
 ---
 
-## License
+## Seguridad
+
+- **Acceso denegado por defecto**: ningún chat es accesible si no está en la lista blanca. Las búsquedas globales, el feed y las comunidades omiten los demás chats.
+- **Permisos separados**: editar, borrar, reaccionar, fijar y votar requieren cada uno su propio permiso.
+- **Comprobación de los mensajes**: en chats privados y grupos básicos, Telegram identifica los mensajes solo por su ID, sin tener en cuenta el chat. Antes de editar, borrar, reaccionar, fijar, votar, transcribir, resumir o traducir, el servidor comprueba que el mensaje pertenezca al chat autorizado.
+- **Acceso limitado a archivos**: `tg_send` solo lee de `allowed_upload_dirs`, y `download_to` solo admite `media.directory` y sus subdirectorios.
+- **Permisos del archivo de sesión**: siempre `0600` (solo el propietario puede leerlo y escribirlo).
+- **Sin secretos en los registros**: los hashes de la API, los tokens de sesión y las claves de autenticación nunca se escriben en los logs.
+- **Sin access hashes en las respuestas**: las herramientas nunca muestran los identificadores internos de acceso de Telegram.
+- **Límite de solicitudes**: evita el abuso accidental de la API.
+- **Zona horaria local**: las fechas se interpretan en la zona horaria del sistema, no en UTC.
+
+---
+
+## Licencia
 
 [MIT](LICENSE)
-
----
-
-If you find this project useful, please give it a star — it helps others discover it.
