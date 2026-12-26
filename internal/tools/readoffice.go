@@ -61,10 +61,12 @@ func readExcel(ctx context.Context, path, sheetName, lines string) ([]mcp.Conten
 
 	var sheets []officefile.Sheet
 	var names []string
+	hidden := false
 	for _, sheet := range workbook.Sheets {
 		name := fmt.Sprintf("%q", sheet.Name)
 		if sheet.Hidden {
 			name += " (hidden)"
+			hidden = true
 		}
 		names = append(names, name)
 		if sheet.Name == sheetName || sheetName == "" && !sheet.Hidden {
@@ -75,7 +77,11 @@ func readExcel(ctx context.Context, path, sheetName, lines string) ([]mcp.Conten
 		return nil, fmt.Errorf("there is no sheet %q to show; the file has: %s", sheetName, strings.Join(names, ", "))
 	}
 
-	content := textContent("Sheets: " + strings.Join(names, ", "))
+	summary := "Sheets: " + strings.Join(names, ", ")
+	if hidden && sheetName == "" {
+		summary += "\n[Hidden sheets are left out, but can be read: use sheet with the name of one]"
+	}
+	content := textContent(summary)
 	left := maxResultText
 	for i, sheet := range sheets {
 		if left <= 0 {

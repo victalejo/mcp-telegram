@@ -67,7 +67,12 @@ func TestReadExcel(t *testing.T) {
 	if text := resultText(all); strings.Contains(text, `Sheet "Secret"`) || strings.Contains(text, "read more") {
 		t.Errorf("unexpected content: %s", text)
 	}
-	wantText(t, read("Secret", ""), `Sheet "Secret"`)
+	wantText(t, all, "[Hidden sheets are left out, but can be read")
+	secret := read("Secret", "")
+	wantText(t, secret, `Sheet "Secret"`)
+	if text := resultText(secret); strings.Contains(text, "left out") {
+		t.Errorf("unexpected notice: %s", text)
+	}
 	part := read("One", "1-5")
 	wantText(t, part, "| row | B |\n| 2 | first |")
 	if text := resultText(part); strings.Contains(text, "last") {

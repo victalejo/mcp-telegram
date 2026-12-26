@@ -61,7 +61,7 @@ type readFileInput struct {
 	Chat      string `json:"chat" jsonschema:"Chat reference: @username, user:ID, chat:ID, or channel:ID"`
 	MessageID int    `json:"message_id" jsonschema:"ID of the message that has the file"`
 	Pages     string `json:"pages,omitempty" jsonschema:"PDF only: pages to read, such as 3 or 5-12 (default: the first 20)"`
-	Sheet     string `json:"sheet,omitempty" jsonschema:"Excel only: name of the sheet to read (default: all that are not hidden)"`
+	Sheet     string `json:"sheet,omitempty" jsonschema:"Excel only: name of the sheet to read, which can be a hidden one (default: all that are not hidden)"`
 	Lines     string `json:"lines,omitempty" jsonschema:"Excel and Word only: rows or paragraphs to read, such as 201-400 (default: as many as fit)"`
 	Start     int    `json:"start,omitempty" jsonschema:"Audio and video only: second to start at (default: 0)"`
 	End       int    `json:"end,omitempty" jsonschema:"Audio and video only: second to stop at (default and maximum: 10 minutes after start)"`
