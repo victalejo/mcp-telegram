@@ -42,7 +42,7 @@ func (c *Client) ResolvePeerForTool(ctx context.Context, ref string) (peers.Peer
 		if err != nil {
 			return nil, acl.PeerIdentity{}, fmt.Errorf("invalid user ID in %q: %w", ref, err)
 		}
-		peer, err := pm.ResolveUserID(ctx, id)
+		peer, err := resolveByID(ctx, c, id, pm.ResolveUserID)
 		if err != nil {
 			return nil, acl.PeerIdentity{}, fmt.Errorf("resolve user:%d: %w", id, err)
 		}
@@ -66,7 +66,7 @@ func (c *Client) ResolvePeerForTool(ctx context.Context, ref string) (peers.Peer
 		if err != nil {
 			return nil, acl.PeerIdentity{}, fmt.Errorf("invalid channel ID in %q: %w", ref, err)
 		}
-		peer, err := pm.ResolveChannelID(ctx, id)
+		peer, err := resolveByID(ctx, c, id, pm.ResolveChannelID)
 		if err != nil {
 			return nil, acl.PeerIdentity{}, fmt.Errorf("resolve channel:%d: %w", id, err)
 		}

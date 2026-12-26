@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/Prgebish/mcp-telegram/internal/config"
 	"github.com/Prgebish/mcp-telegram/internal/ratelimit"
@@ -27,6 +28,9 @@ type Client struct {
 	err     error
 	cancel  context.CancelFunc
 	mu      sync.Mutex
+
+	dialogsMu   sync.Mutex
+	dialogsRead time.Time
 }
 
 func New(cfg config.TelegramConfig, limiter *ratelimit.Limiter) *Client {
@@ -70,9 +74,10 @@ func (c *Client) Start(ctx context.Context) error {
 	opts := telegram.Options{
 		SessionStorage: storage,
 		UpdateHandler:  updateHandler,
+		Middlewares:    []telegram.Middleware{rememberPeers(&pmRef)},
 	}
 	if c.limiter != nil {
-		opts.Middlewares = []telegram.Middleware{c.limiter.Middleware()}
+		opts.Middlewares = append(opts.Middlewares, c.limiter.Middleware())
 	}
 	c.tg = telegram.NewClient(c.cfg.AppID, c.cfg.APIHash, opts)
 

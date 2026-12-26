@@ -46,7 +46,7 @@ func TestHandleSearchGlobal_FiltersAndPages(t *testing.T) {
 	}
 
 	result := handleSearchGlobal(ctx, deps, searchGlobalInput{Query: "x"})
-	wantText(t, result, "Ana (user:100) [40] Ana", "allowed")
+	wantText(t, result, "Ana (user:100) [user] [40] Ana", "allowed")
 	if text := resultText(result); strings.Contains(text, "private") || strings.Contains(text, "Secret") {
 		t.Errorf("result leaks a chat outside the whitelist: %q", text)
 	}

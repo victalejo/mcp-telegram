@@ -19,7 +19,7 @@ const (
 type searchGlobalInput struct {
 	Query string `json:"query,omitempty" jsonschema:"Text to search for; file names match too. Optional with kind"`
 	Kind  string `json:"kind,omitempty" jsonschema:"Only messages with this content: photo, video, document, audio, voice, link or gif. PDFs and other files are documents"`
-	In    string `json:"in,omitempty" jsonschema:"Only search in these chats: private, groups or channels (default all)"`
+	In    string `json:"in,omitempty" jsonschema:"Only search in these chats: private (people and bots), groups or channels (default all)"`
 	Limit int    `json:"limit,omitempty" jsonschema:"Max results to return (default from config)"`
 }
 
@@ -83,11 +83,11 @@ func handleSearchGlobal(ctx context.Context, deps *Deps, input searchGlobalInput
 			if !ok || len(lines) >= limit {
 				continue
 			}
-			identity, ref, name, _ := describePeer(msg.GetPeerID(), entities)
+			identity, ref, name, peerType := describePeer(msg.GetPeerID(), entities)
 			if !deps.ACL.Allowed(identity, config.PermRead) {
 				continue
 			}
-			lines = append(lines, fmt.Sprintf("%s (%s) %s", name, ref,
+			lines = append(lines, fmt.Sprintf("%s (%s) [%s] %s", name, ref, peerType,
 				renderMessage(ctx, quiet, dl, msg, entities)))
 		}
 
