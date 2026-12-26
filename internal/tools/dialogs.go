@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Prgebish/mcp-telegram/internal/acl"
 	"github.com/gotd/td/telegram/message/peer"
@@ -19,66 +20,65 @@ type dialogsInput struct {
 func registerDialogs(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_dialogs",
-		Description: "List Telegram dialogs (only whitelisted chats). Returns ref, type, title, and unread count.",
+		Description: "List Telegram dialogs (only whitelisted chats). Returns ref, type, title, unread count and the date of the last message. Pinned chats come first, then the most recent ones.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: ptrBool(false),
 		},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, input dialogsInput) (*mcp.CallToolResult, any, error) {
-		iter := dialogs.NewQueryBuilder(deps.API).GetDialogs().BatchSize(100).Iter()
-
-		var lines []string
-		count := 0
-
-		for iter.Next(ctx) {
-			if count >= deps.Limits.MaxDialogsPerRequest {
-				break
-			}
-
-			elem := iter.Value()
-			dlg, ok := elem.Dialog.(*tg.Dialog)
-			if !ok {
-				continue
-			}
-
-			if input.OnlyUnread && dlg.UnreadCount == 0 {
-				continue
-			}
-
-			// Extract identity directly from iterator's Peer and Entities
-			// instead of re-resolving through peers.Manager (which may fail
-			// on cold cache).
-			identity, ref, name, peerType := identityFromElem(elem.Peer, elem.Entities)
-
-			if !deps.ACL.MatchesAny(identity) {
-				continue
-			}
-
-			line := fmt.Sprintf("- %s (%s) [%s]", name, ref, peerType)
-			if dlg.UnreadCount > 0 {
-				line += fmt.Sprintf(" unread:%d", dlg.UnreadCount)
-			}
-			lines = append(lines, line)
-			count++
-		}
-		if err := iter.Err(); err != nil {
-			return toolError(fmt.Sprintf("failed to fetch dialogs: %v", err)), nil, nil
-		}
-
-		if len(lines) == 0 {
-			return &mcp.CallToolResult{
-				Content: []mcp.Content{
-					&mcp.TextContent{Text: "No matching dialogs found."},
-				},
-			}, nil, nil
-		}
-
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: strings.Join(lines, "\n")},
-			},
-		}, nil, nil
+		return handleDialogs(ctx, deps, input), nil, nil
 	})
+}
+
+func handleDialogs(ctx context.Context, deps *Deps, input dialogsInput) *mcp.CallToolResult {
+	iter := dialogs.NewQueryBuilder(deps.API).GetDialogs().BatchSize(100).Iter()
+
+	var lines []string
+	count := 0
+
+	for iter.Next(ctx) {
+		if count >= deps.Limits.MaxDialogsPerRequest {
+			break
+		}
+
+		elem := iter.Value()
+		dlg, ok := elem.Dialog.(*tg.Dialog)
+		if !ok {
+			continue
+		}
+
+		if input.OnlyUnread && dlg.UnreadCount == 0 {
+			continue
+		}
+
+		// Extract identity directly from iterator's Peer and Entities
+		// instead of re-resolving through peers.Manager (which may fail
+		// on cold cache).
+		identity, ref, name, peerType := identityFromElem(elem.Peer, elem.Entities)
+
+		if !deps.ACL.MatchesAny(identity) {
+			continue
+		}
+
+		line := fmt.Sprintf("- %s (%s) [%s]", name, ref, peerType)
+		if dlg.UnreadCount > 0 {
+			line += fmt.Sprintf(" unread:%d", dlg.UnreadCount)
+		}
+		if elem.Last != nil {
+			line += " last:" + time.Unix(int64(elem.Last.GetDate()), 0).Format(messageTimeFormat)
+		}
+		lines = append(lines, line)
+		count++
+	}
+	if err := iter.Err(); err != nil {
+		return toolError(fmt.Sprintf("failed to fetch dialogs: %v", err))
+	}
+
+	if len(lines) == 0 {
+		return textResult("No matching dialogs found.")
+	}
+
+	return textResult(strings.Join(lines, "\n"))
 }
 
 // identityFromElem builds PeerIdentity, ref string, display name, and type

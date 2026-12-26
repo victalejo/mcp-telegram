@@ -3,6 +3,7 @@ package tools
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Prgebish/mcp-telegram/internal/config"
 	"github.com/gotd/td/bin"
@@ -157,4 +158,44 @@ func TestHandleMembers_Group(t *testing.T) {
 
 	deps, _ := newFakeDeps(t, handler, config.PermRead)
 	wantError(t, handleMembers(ctx, deps, membersInput{Chat: userChat.ref}), "private chat")
+}
+
+func TestHandleSearchGlobal_ByKind(t *testing.T) {
+	deps, fake := newFakeDeps(t, func(bin.Encoder) bin.Encoder { return &tg.MessagesMessages{} }, config.PermRead)
+	wantText(t, handleSearchGlobal(ctx, deps, searchGlobalInput{Kind: "document", In: "private"}), "No messages found matching kind document")
+	request := requestOf[tg.MessagesSearchGlobalRequest](t, fake)
+	if _, ok := request.Filter.(*tg.InputMessagesFilterDocument); !ok || !request.UsersOnly || request.GroupsOnly || request.BroadcastsOnly {
+		t.Errorf("request = %+v, want documents in private chats", request)
+	}
+
+	sent := len(fake.requests)
+	wantError(t, handleSearchGlobal(ctx, deps, searchGlobalInput{In: "private"}), "query is required")
+	wantError(t, handleSearchGlobal(ctx, deps, searchGlobalInput{Kind: "pdf"}), "unknown kind")
+	wantError(t, handleSearchGlobal(ctx, deps, searchGlobalInput{Kind: "photo", In: "everywhere"}), "unknown value")
+	if len(fake.requests) != sent {
+		t.Errorf("invalid searches reached Telegram")
+	}
+}
+
+func TestHandleSearch_ByKind(t *testing.T) {
+	deps, fake := newFakeDeps(t, func(bin.Encoder) bin.Encoder { return &tg.MessagesMessages{} }, config.PermRead)
+	wantText(t, handleSearch(ctx, deps, searchInput{Chat: "user:100", Kind: "voice"}), "No messages found matching kind voice")
+	if request := requestOf[tg.MessagesSearchRequest](t, fake); request.Filter.TypeID() != tg.InputMessagesFilterRoundVoiceTypeID || request.Q != "" {
+		t.Errorf("request = %+v, want voice messages without a text", request)
+	}
+}
+
+func TestHandleDialogs_LastMessageDate(t *testing.T) {
+	last := time.Date(2026, 12, 26, 17, 9, 0, 0, time.Local)
+	user := &tg.User{ID: 100, FirstName: "Ana"}
+	user.SetAccessHash(1)
+	deps, _ := newFakeDeps(t, func(bin.Encoder) bin.Encoder {
+		return &tg.MessagesDialogs{
+			Dialogs:  []tg.DialogClass{&tg.Dialog{Peer: userChat.peer, TopMessage: 5, UnreadCount: 2}},
+			Messages: []tg.MessageClass{&tg.Message{ID: 5, PeerID: userChat.peer, Date: int(last.Unix())}},
+			Users:    []tg.UserClass{user},
+		}
+	}, config.PermRead)
+	deps.Limits.MaxDialogsPerRequest = 10
+	wantText(t, handleDialogs(ctx, deps, dialogsInput{}), "- Ana (user:100) [user] unread:2 last:2026-12-26 17:09")
 }

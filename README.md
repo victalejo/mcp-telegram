@@ -32,12 +32,12 @@ Este repositorio es un fork de [Prgebish/mcp-telegram](https://github.com/Prgebi
 | Herramienta | Qué hace | Permiso |
 |-------------|----------|---------|
 | `tg_me` | Muestra los datos de la cuenta conectada | — |
-| `tg_dialogs` | Lista los chats incluidos en la lista blanca | — |
+| `tg_dialogs` | Lista los chats incluidos en la lista blanca, con sus mensajes sin leer y la fecha del último mensaje | — |
 | `tg_history` | Lee el historial de un chat o de un tema de foro, con paginación, filtro por fechas y descarga de archivos | `read` |
 | `tg_message` | Lee un mensaje completo, incluidos los mensajes enriquecidos largos que el historial recorta, y muestra su foto | `read` |
 | `tg_read_file` | Lee el PDF, audio o video de un mensaje: texto y páginas escaneadas, transcripción y fotogramas | `read`; para transcribir archivos que no son notas de voz, también `send` y `delete` en Mensajes guardados |
-| `tg_search` | Busca mensajes en un chat, con filtro opcional por remitente o tema | `read` |
-| `tg_search_global` | Busca mensajes en todos los chats con permiso de lectura | `read` |
+| `tg_search` | Busca mensajes en un chat por texto o por tipo de contenido, con filtro opcional por remitente o tema | `read` |
+| `tg_search_global` | Busca por texto o por tipo de contenido en todos los chats con permiso de lectura, o solo en privados, grupos o canales | `read` |
 | `tg_topics` | Lista los temas de un grupo con foro | `read` |
 | `tg_members` | Lista los miembros de un grupo o canal, con su rol y etiqueta | `read` |
 | `tg_scheduled` | Lista tus mensajes programados en un chat | `read` |
@@ -90,6 +90,7 @@ Sin Telegram Premium, Telegram limita el uso de varias de estas funciones. Si un
 - En chats privados y grupos básicos, `tg_delete` borra solo tu copia, salvo que indiques `for_everyone`. En canales y supergrupos siempre se borra para todos.
 - En tus Mensajes guardados, las reacciones requieren Telegram Premium.
 - `tg_pin` no notifica a los miembros, salvo que indiques `notify`.
+- `tg_search` y `tg_search_global` filtran por tipo con `kind`: `photo`, `video`, `document`, `audio`, `voice`, `link` o `gif`. Los PDF son `document`, y el texto también busca en los nombres de archivo.
 - `tg_read_file` necesita `ffmpeg` y `poppler` en el servidor; el `Dockerfile` ya los incluye. Lee hasta 20 páginas o 10 minutos por llamada e indica cómo seguir.
 - Telegram solo transcribe notas de voz. Para los demás audios y videos, `tg_read_file` envía el sonido a Mensajes guardados en notas de voz temporales de unos 2 minutos, las transcribe y las borra. Transcribir 10 minutos tarda cerca de un minuto.
 - `tg_transcribe` puede requerir Telegram Premium: sin él, Telegram permite pocas transcripciones gratuitas o ninguna.

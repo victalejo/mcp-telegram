@@ -17,14 +17,16 @@ const (
 )
 
 type searchGlobalInput struct {
-	Query string `json:"query" jsonschema:"Text to search for"`
+	Query string `json:"query,omitempty" jsonschema:"Text to search for; file names match too. Optional with kind"`
+	Kind  string `json:"kind,omitempty" jsonschema:"Only messages with this content: photo, video, document, audio, voice, link or gif. PDFs and other files are documents"`
+	In    string `json:"in,omitempty" jsonschema:"Only search in these chats: private, groups or channels (default all)"`
 	Limit int    `json:"limit,omitempty" jsonschema:"Max results to return (default from config)"`
 }
 
 func registerSearchGlobal(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_search_global",
-		Description: "Search for messages by text across all chats with 'read' permission. Use tg_search to look deeper into a single chat.",
+		Description: "Search across all chats with 'read' permission, by text, by kind of content (photos, videos, documents, voice messages...) or both, newest first. For example, the latest PDF someone sent privately: query \"pdf\", kind \"document\", in \"private\". Use tg_search to look deeper into a single chat.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: ptrBool(false),
@@ -35,17 +37,29 @@ func registerSearchGlobal(server *mcp.Server, deps *Deps) {
 }
 
 func handleSearchGlobal(ctx context.Context, deps *Deps, input searchGlobalInput) *mcp.CallToolResult {
-	if input.Query == "" {
-		return toolError("query is required")
+	filter, err := searchFilter(input.Query, input.Kind)
+	if err != nil {
+		return toolError(err.Error())
 	}
 
 	limit := clampLimit(input.Limit, deps.Limits.MaxMessagesPerRequest)
 	quiet, dl := withoutDownloads(deps), downloader.NewDownloader()
 	req := &tg.MessagesSearchGlobalRequest{
 		Q:          input.Query,
-		Filter:     &tg.InputMessagesFilterEmpty{},
+		Filter:     filter,
 		OffsetPeer: &tg.InputPeerEmpty{},
 		Limit:      globalSearchPageSize,
+	}
+	switch input.In {
+	case "":
+	case "private":
+		req.UsersOnly = true
+	case "groups":
+		req.GroupsOnly = true
+	case "channels":
+		req.BroadcastsOnly = true
+	default:
+		return toolError(fmt.Sprintf("unknown value %q for in: use private, groups or channels", input.In))
 	}
 
 	// Telegram searches the whole account, so results outside the whitelist are
@@ -81,7 +95,7 @@ func handleSearchGlobal(ctx context.Context, deps *Deps, input searchGlobalInput
 	}
 
 	if len(lines) == 0 {
-		return textResult(fmt.Sprintf("No messages found matching %q in whitelisted chats.", input.Query))
+		return textResult(fmt.Sprintf("No messages found matching %s in whitelisted chats.", describeSearch(input.Query, input.Kind)))
 	}
 	return textResult(strings.Join(lines, "\n"))
 }

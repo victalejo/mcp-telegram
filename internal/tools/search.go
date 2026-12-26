@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -14,7 +15,8 @@ import (
 
 type searchInput struct {
 	Chat     string `json:"chat" jsonschema:"required,Chat reference: @username, user:ID, chat:ID, or channel:ID"`
-	Query    string `json:"query" jsonschema:"required,Text to search for"`
+	Query    string `json:"query,omitempty" jsonschema:"Text to search for; file names match too. Optional with kind"`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only messages with this content: photo, video, document, audio, voice, link or gif. PDFs and other files are documents"`
 	Limit    int    `json:"limit,omitempty" jsonschema:"Max results to return (default from config)"`
 	OffsetID int    `json:"offset_id,omitempty" jsonschema:"Message ID to start from for pagination"`
 	From     string `json:"from,omitempty" jsonschema:"Filter by sender: @username or user:ID"`
@@ -24,7 +26,7 @@ type searchInput struct {
 func registerSearch(server *mcp.Server, deps *Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "tg_search",
-		Description: "Search for messages in a whitelisted chat by text query. Supports pagination (offset_id) and sender filter (from).",
+		Description: "Search for messages in a whitelisted chat by text, by kind of content (photos, videos, documents, voice messages...) or both, newest first. Supports pagination (offset_id) and sender filter (from).",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: ptrBool(false),
@@ -35,8 +37,9 @@ func registerSearch(server *mcp.Server, deps *Deps) {
 }
 
 func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallToolResult {
-	if input.Query == "" {
-		return toolError("query is required")
+	filter, err := searchFilter(input.Query, input.Kind)
+	if err != nil {
+		return toolError(err.Error())
 	}
 
 	chatPeer, identity, err := deps.Resolver.ResolvePeerForTool(ctx, input.Chat)
@@ -56,7 +59,7 @@ func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallT
 	req := &tg.MessagesSearchRequest{
 		Peer:     chatPeer.InputPeer(),
 		Q:        input.Query,
-		Filter:   &tg.InputMessagesFilterEmpty{},
+		Filter:   filter,
 		Limit:    limit,
 		OffsetID: input.OffsetID,
 		TopMsgID: input.Topic,
@@ -118,11 +121,7 @@ func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallT
 	}
 
 	if len(lines) == 0 {
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("No messages found matching %q.", input.Query)},
-			},
-		}
+		return textResult(fmt.Sprintf("No messages found matching %s.", describeSearch(input.Query, input.Kind)))
 	}
 
 	out := strings.Join(lines, "\n")
@@ -134,5 +133,44 @@ func handleSearch(ctx context.Context, deps *Deps, input searchInput) *mcp.CallT
 		Content: []mcp.Content{
 			&mcp.TextContent{Text: out},
 		},
+	}
+}
+
+// searchFilter returns Telegram's filter for a kind of content. Telegram needs
+// a text, a kind or both.
+func searchFilter(query, kind string) (tg.MessagesFilterClass, error) {
+	switch kind {
+	case "":
+		if query == "" {
+			return nil, errors.New("query is required unless kind is set")
+		}
+		return &tg.InputMessagesFilterEmpty{}, nil
+	case "photo":
+		return &tg.InputMessagesFilterPhotos{}, nil
+	case "video":
+		return &tg.InputMessagesFilterVideo{}, nil
+	case "document":
+		return &tg.InputMessagesFilterDocument{}, nil
+	case "audio":
+		return &tg.InputMessagesFilterMusic{}, nil
+	case "voice":
+		return &tg.InputMessagesFilterRoundVoice{}, nil
+	case "link":
+		return &tg.InputMessagesFilterURL{}, nil
+	case "gif":
+		return &tg.InputMessagesFilterGif{}, nil
+	default:
+		return nil, fmt.Errorf("unknown kind %q: use photo, video, document, audio, voice, link or gif", kind)
+	}
+}
+
+func describeSearch(query, kind string) string {
+	switch {
+	case kind == "":
+		return fmt.Sprintf("%q", query)
+	case query == "":
+		return "kind " + kind
+	default:
+		return fmt.Sprintf("%q with kind %s", query, kind)
 	}
 }
